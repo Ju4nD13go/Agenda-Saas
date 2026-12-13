@@ -1,6 +1,6 @@
 # Agenda SaaS
 
-Plataforma de agenda y reservas online para PYMEs de servicios.  
+Plataforma de agenda y reservas online para PYMEs de servicios.
 Stack: React 18 + Python/Django 5 + PostgreSQL + Celery + Redis.
 
 ---

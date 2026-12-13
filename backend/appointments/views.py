@@ -1,12 +1,15 @@
+from datetime import timedelta
+
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated, AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
-from datetime import timedelta
-from django.utils import timezone
+
 from businesses.models import Business, Professional, Service
-from .models import Schedule, TimeBlock, Appointment
-from .serializers import ScheduleSerializer, TimeBlockSerializer, AppointmentSerializer
+
+from .models import Appointment, Schedule
+from .serializers import AppointmentSerializer, ScheduleSerializer, TimeBlockSerializer
 
 
 @api_view(['GET', 'POST'])
@@ -87,9 +90,13 @@ def available_slots(request, business_slug, professional_id, service_id):
 
     date_str = request.query_params.get('date')
     if not date_str:
-        return Response({'error': 'Debes enviar el parámetro date (YYYY-MM-DD)'}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(
+            {'error': 'Debes enviar el parámetro date (YYYY-MM-DD)'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
 
     from datetime import datetime
+
     import pytz
 
     bogota_tz = pytz.timezone('America/Bogota')
@@ -97,11 +104,17 @@ def available_slots(request, business_slug, professional_id, service_id):
     try:
         selected_date = datetime.strptime(date_str, '%Y-%m-%d').date()
     except ValueError:
-        return Response({'error': 'Formato de fecha inválido. Usa YYYY-MM-DD'}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(
+            {'error': 'Formato de fecha inválido. Usa YYYY-MM-DD'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
 
     # No permitir fechas pasadas
     if selected_date < timezone.now().astimezone(bogota_tz).date():
-        return Response({'error': 'No puedes consultar disponibilidad en fechas pasadas'}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(
+            {'error': 'No puedes consultar disponibilidad en fechas pasadas'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
 
     day_of_week = selected_date.weekday()
     try:
@@ -116,12 +129,9 @@ def available_slots(request, business_slug, professional_id, service_id):
     end = bogota_tz.localize(datetime.combine(selected_date, schedule.end_time))
 
     existing_appointments = professional.appointments.filter(
-        start_datetime__date=selected_date,
-        status__in=['confirmed', 'pending']
+        start_datetime__date=selected_date, status__in=['confirmed', 'pending']
     )
-    time_blocks_list = professional.time_blocks.filter(
-        start_datetime__date=selected_date
-    )
+    time_blocks_list = professional.time_blocks.filter(start_datetime__date=selected_date)
 
     while current + duration <= end:
         slot_end = current + duration
@@ -163,11 +173,14 @@ def public_business(request, business_slug):
     except Business.DoesNotExist:
         return Response({'error': 'Negocio no encontrado'}, status=status.HTTP_404_NOT_FOUND)
 
-    from businesses.serializers import BusinessSerializer, ServiceSerializer, ProfessionalSerializer
+    from businesses.serializers import BusinessSerializer, ProfessionalSerializer, ServiceSerializer
+
     data = {
         'business': BusinessSerializer(business).data,
         'services': ServiceSerializer(business.services.filter(is_active=True), many=True).data,
-        'professionals': ProfessionalSerializer(business.professionals.filter(is_active=True), many=True).data,
+        'professionals': ProfessionalSerializer(
+            business.professionals.filter(is_active=True), many=True
+        ).data,
     }
     return Response(data)
 
@@ -187,38 +200,56 @@ def create_appointment(request, business_slug):
     client_phone = request.data.get('client_phone')
 
     if not all([professional_id, service_id, start_datetime_str, client_name, client_phone]):
-        return Response({'error': 'Faltan campos obligatorios: professional_id, service_id, start_datetime, client_name, client_phone'}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(
+            {
+                'error': 'Faltan campos obligatorios: professional_id, service_id, start_datetime, client_name, client_phone'
+            },
+            status=status.HTTP_400_BAD_REQUEST,
+        )
 
     try:
         professional = business.professionals.get(pk=professional_id, is_active=True)
         service = business.services.get(pk=service_id, is_active=True)
     except (Professional.DoesNotExist, Service.DoesNotExist):
-        return Response({'error': 'Profesional o servicio no encontrado'}, status=status.HTTP_404_NOT_FOUND)
+        return Response(
+            {'error': 'Profesional o servicio no encontrado'}, status=status.HTTP_404_NOT_FOUND
+        )
 
     from datetime import datetime
+
     import pytz
+
     bogota_tz = pytz.timezone('America/Bogota')
 
     try:
         start_datetime = datetime.fromisoformat(start_datetime_str)
     except ValueError:
-        return Response({'error': 'Formato de fecha invalido. Usa ISO 8601: YYYY-MM-DDTHH:MM:SS'}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(
+            {'error': 'Formato de fecha invalido. Usa ISO 8601: YYYY-MM-DDTHH:MM:SS'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
 
     # Validar que la cita no sea en el pasado
-    start_aware = bogota_tz.localize(start_datetime) if start_datetime.tzinfo is None else start_datetime
+    start_aware = (
+        bogota_tz.localize(start_datetime) if start_datetime.tzinfo is None else start_datetime
+    )
     if start_aware <= timezone.now().astimezone(bogota_tz):
-        return Response({'error': 'No puedes agendar una cita en el pasado'}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(
+            {'error': 'No puedes agendar una cita en el pasado'}, status=status.HTTP_400_BAD_REQUEST
+        )
 
     end_datetime = start_datetime + timedelta(minutes=service.duration_minutes)
 
     conflict = professional.appointments.filter(
         start_datetime__lt=end_datetime,
         end_datetime__gt=start_datetime,
-        status__in=['confirmed', 'pending']
+        status__in=['confirmed', 'pending'],
     ).exists()
 
     if conflict:
-        return Response({'error': 'Ese horario ya esta ocupado'}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(
+            {'error': 'Ese horario ya esta ocupado'}, status=status.HTTP_400_BAD_REQUEST
+        )
 
     appointment = Appointment.objects.create(
         business=business,
@@ -228,12 +259,13 @@ def create_appointment(request, business_slug):
         client_phone=client_phone,
         start_datetime=start_datetime,
         end_datetime=end_datetime,
-        status='confirmed'
+        status='confirmed',
     )
 
     # Enviar notificación al dueño del negocio
     try:
         from notifications.services import send_confirmation
+
         send_confirmation(appointment)
     except Exception:
         pass
@@ -248,7 +280,9 @@ def appointment_list(request):
     try:
         business = Business.objects.get(owner=request.user)
     except Business.DoesNotExist:
-        return Response({'error': 'No tienes un negocio registrado'}, status=status.HTTP_404_NOT_FOUND)
+        return Response(
+            {'error': 'No tienes un negocio registrado'}, status=status.HTTP_404_NOT_FOUND
+        )
 
     date_str = request.query_params.get('date')
     status_filter = request.query_params.get('status')
@@ -285,7 +319,10 @@ def appointment_detail(request, pk):
         if new_status:
             valid_statuses = ['pending', 'confirmed', 'completed', 'cancelled', 'no_show']
             if new_status not in valid_statuses:
-                return Response({'error': f'Estado inválido. Opciones: {valid_statuses}'}, status=status.HTTP_400_BAD_REQUEST)
+                return Response(
+                    {'error': f'Estado inválido. Opciones: {valid_statuses}'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
             appointment.status = new_status
 
         if notes is not None:
@@ -302,7 +339,9 @@ def manual_appointment(request):
     try:
         business = Business.objects.get(owner=request.user)
     except Business.DoesNotExist:
-        return Response({'error': 'No tienes un negocio registrado'}, status=status.HTTP_404_NOT_FOUND)
+        return Response(
+            {'error': 'No tienes un negocio registrado'}, status=status.HTTP_404_NOT_FOUND
+        )
 
     professional_id = request.data.get('professional_id')
     service_id = request.data.get('service_id')
@@ -317,32 +356,45 @@ def manual_appointment(request):
         professional = business.professionals.get(pk=professional_id, is_active=True)
         service = business.services.get(pk=service_id, is_active=True)
     except (Professional.DoesNotExist, Service.DoesNotExist):
-        return Response({'error': 'Profesional o servicio no encontrado'}, status=status.HTTP_404_NOT_FOUND)
+        return Response(
+            {'error': 'Profesional o servicio no encontrado'}, status=status.HTTP_404_NOT_FOUND
+        )
 
     from datetime import datetime
+
     import pytz
+
     bogota_tz = pytz.timezone('America/Bogota')
 
     try:
         start_datetime = datetime.fromisoformat(start_datetime_str)
     except ValueError:
-        return Response({'error': 'Formato de fecha inválido. Usa ISO 8601: YYYY-MM-DDTHH:MM:SS'}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(
+            {'error': 'Formato de fecha inválido. Usa ISO 8601: YYYY-MM-DDTHH:MM:SS'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
 
     # Validar que la cita no sea en el pasado
-    start_aware = bogota_tz.localize(start_datetime) if start_datetime.tzinfo is None else start_datetime
+    start_aware = (
+        bogota_tz.localize(start_datetime) if start_datetime.tzinfo is None else start_datetime
+    )
     if start_aware <= timezone.now().astimezone(bogota_tz):
-        return Response({'error': 'No puedes agendar una cita en el pasado'}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(
+            {'error': 'No puedes agendar una cita en el pasado'}, status=status.HTTP_400_BAD_REQUEST
+        )
 
     end_datetime = start_datetime + timedelta(minutes=service.duration_minutes)
 
     conflict = professional.appointments.filter(
         start_datetime__lt=end_datetime,
         end_datetime__gt=start_datetime,
-        status__in=['confirmed', 'pending']
+        status__in=['confirmed', 'pending'],
     ).exists()
 
     if conflict:
-        return Response({'error': 'Ese horario ya está ocupado'}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(
+            {'error': 'Ese horario ya está ocupado'}, status=status.HTTP_400_BAD_REQUEST
+        )
 
     appointment = Appointment.objects.create(
         business=business,
@@ -353,12 +405,13 @@ def manual_appointment(request):
         start_datetime=start_datetime,
         end_datetime=end_datetime,
         status='confirmed',
-        notes=request.data.get('notes', '')
+        notes=request.data.get('notes', ''),
     )
 
     # Enviar notificación al dueño del negocio
     try:
         from notifications.services import send_confirmation
+
         send_confirmation(appointment)
     except Exception:
         pass
@@ -373,9 +426,10 @@ def reports(request):
     try:
         business = Business.objects.get(owner=request.user)
     except Business.DoesNotExist:
-        return Response({'error': 'No tienes un negocio registrado'}, status=status.HTTP_404_NOT_FOUND)
+        return Response(
+            {'error': 'No tienes un negocio registrado'}, status=status.HTTP_404_NOT_FOUND
+        )
 
-    from datetime import datetime
     date_from = request.query_params.get('date_from')
     date_to = request.query_params.get('date_to')
 
@@ -393,39 +447,38 @@ def reports(request):
     confirmed = appointments.filter(status='confirmed').count()
 
     from django.db.models import Count, Sum
-    top_services = appointments.values(
-        'service__name'
-    ).annotate(
-        total=Count('id')
-    ).order_by('-total')[:5]
 
-    top_professionals = appointments.values(
-        'professional__user__first_name',
-        'professional__user__last_name'
-    ).annotate(
-        total=Count('id')
-    ).order_by('-total')[:5]
+    top_services = (
+        appointments.values('service__name').annotate(total=Count('id')).order_by('-total')[:5]
+    )
 
-    total_revenue = appointments.filter(
-        status='completed'
-    ).aggregate(
-        revenue=Sum('service__price')
-    )['revenue'] or 0
+    top_professionals = (
+        appointments.values('professional__user__first_name', 'professional__user__last_name')
+        .annotate(total=Count('id'))
+        .order_by('-total')[:5]
+    )
 
-    return Response({
-        'summary': {
-            'total': total,
-            'completed': completed,
-            'cancelled': cancelled,
-            'no_show': no_show,
-            'confirmed': confirmed,
-            'no_show_rate': round((no_show / total * 100), 1) if total > 0 else 0,
-            'completion_rate': round((completed / total * 100), 1) if total > 0 else 0,
-        },
-        'revenue': {
-            'total': float(total_revenue),
-            'currency': business.currency,
-        },
-        'top_services': list(top_services),
-        'top_professionals': list(top_professionals),
-    })
+    total_revenue = (
+        appointments.filter(status='completed').aggregate(revenue=Sum('service__price'))['revenue']
+        or 0
+    )
+
+    return Response(
+        {
+            'summary': {
+                'total': total,
+                'completed': completed,
+                'cancelled': cancelled,
+                'no_show': no_show,
+                'confirmed': confirmed,
+                'no_show_rate': round((no_show / total * 100), 1) if total > 0 else 0,
+                'completion_rate': round((completed / total * 100), 1) if total > 0 else 0,
+            },
+            'revenue': {
+                'total': float(total_revenue),
+                'currency': business.currency,
+            },
+            'top_services': list(top_services),
+            'top_professionals': list(top_professionals),
+        }
+    )

@@ -1,5 +1,6 @@
 from django.contrib import admin
-from .models import Schedule, TimeBlock, Appointment
+
+from .models import Appointment, Schedule, TimeBlock
 
 
 @admin.register(Schedule)

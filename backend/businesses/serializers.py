@@ -1,16 +1,25 @@
-from rest_framework import serializers
-from .models import Business, Professional, Service
 from django.utils.text import slugify
+from rest_framework import serializers
+
+from .models import Business, Professional, Service
 
 
 class BusinessSerializer(serializers.ModelSerializer):
     class Meta:
         model = Business
         fields = (
-            'id', 'name', 'slug', 'description',
-            'address', 'phone', 'logo_url',
-            'timezone', 'currency', 'is_active',
-            'created_at', 'updated_at'
+            'id',
+            'name',
+            'slug',
+            'description',
+            'address',
+            'phone',
+            'logo_url',
+            'timezone',
+            'currency',
+            'is_active',
+            'created_at',
+            'updated_at',
         )
         read_only_fields = ('slug', 'created_at', 'updated_at')
 
@@ -24,10 +33,17 @@ class ServiceSerializer(serializers.ModelSerializer):
     class Meta:
         model = Service
         fields = (
-            'id', 'name', 'description', 'duration_minutes',
-            'price', 'category', 'is_active', 'created_at'
+            'id',
+            'name',
+            'description',
+            'duration_minutes',
+            'price',
+            'category',
+            'is_active',
+            'created_at',
         )
         read_only_fields = ('created_at',)
+
 
 class ProfessionalSerializer(serializers.ModelSerializer):
     full_name = serializers.SerializerMethodField()
@@ -40,9 +56,15 @@ class ProfessionalSerializer(serializers.ModelSerializer):
     class Meta:
         model = Professional
         fields = (
-            'id', 'full_name', 'email', 'bio',
-            'photo_url', 'services', 'service_ids',
-            'is_active', 'created_at'
+            'id',
+            'full_name',
+            'email',
+            'bio',
+            'photo_url',
+            'services',
+            'service_ids',
+            'is_active',
+            'created_at',
         )
         read_only_fields = ('created_at',)
 

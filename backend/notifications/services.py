@@ -1,7 +1,8 @@
+from decouple import config
+from django.utils import timezone
 from sendgrid import SendGridAPIClient
 from sendgrid.helpers.mail import Mail
-from django.utils import timezone
-from decouple import config
+
 from .models import Notification
 
 
@@ -10,10 +11,7 @@ def send_email(to_email, subject, html_content, appointment, notification_type):
         return False
 
     notification = Notification.objects.create(
-        appointment=appointment,
-        type=notification_type,
-        channel='email',
-        status='pending'
+        appointment=appointment, type=notification_type, channel='email', status='pending'
     )
 
     try:
@@ -21,7 +19,7 @@ def send_email(to_email, subject, html_content, appointment, notification_type):
             from_email=config('DEFAULT_FROM_EMAIL', default='noreply@agendasaas.com'),
             to_emails=to_email,
             subject=subject,
-            html_content=html_content
+            html_content=html_content,
         )
 
         sg = SendGridAPIClient(config('SENDGRID_API_KEY'))
@@ -41,7 +39,7 @@ def send_email(to_email, subject, html_content, appointment, notification_type):
 
 def send_confirmation(appointment):
     owner_email = appointment.business.owner.email
-    subject = f"Nueva cita agendada - {appointment.client_name}"
+    subject = f'Nueva cita agendada - {appointment.client_name}'
     html_content = f"""
     <h2>Nueva cita agendada</h2>
     <p>Se ha agendado una nueva cita en <strong>{appointment.business.name}</strong>:</p>
@@ -59,7 +57,7 @@ def send_confirmation(appointment):
         subject=subject,
         html_content=html_content,
         appointment=appointment,
-        notification_type='confirmation'
+        notification_type='confirmation',
     )
 
 
@@ -67,7 +65,7 @@ def send_reminder(appointment, hours_before=24):
     owner_email = appointment.business.owner.email
     notification_type = 'reminder_24h' if hours_before == 24 else 'reminder_1h'
     tiempo = 'mañana' if hours_before == 24 else 'en 1 hora'
-    subject = f"Recordatorio - Cita de {appointment.client_name} {tiempo}"
+    subject = f'Recordatorio - Cita de {appointment.client_name} {tiempo}'
     html_content = f"""
     <h2>Recordatorio de cita</h2>
     <p>Recuerda que tienes una cita {tiempo} en <strong>{appointment.business.name}</strong>:</p>
@@ -85,5 +83,5 @@ def send_reminder(appointment, hours_before=24):
         subject=subject,
         html_content=html_content,
         appointment=appointment,
-        notification_type=notification_type
+        notification_type=notification_type,
     )

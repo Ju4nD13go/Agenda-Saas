@@ -1,5 +1,6 @@
 from rest_framework import serializers
-from .models import Schedule, TimeBlock, Appointment
+
+from .models import Appointment, Schedule, TimeBlock
 
 
 class ScheduleSerializer(serializers.ModelSerializer):
@@ -18,15 +19,26 @@ class TimeBlockSerializer(serializers.ModelSerializer):
 
 class AppointmentSerializer(serializers.ModelSerializer):
     service_name = serializers.CharField(source='service.name', read_only=True)
-    professional_name = serializers.CharField(source='professional.user.get_full_name', read_only=True)
+    professional_name = serializers.CharField(
+        source='professional.user.get_full_name', read_only=True
+    )
     duration_minutes = serializers.IntegerField(source='service.duration_minutes', read_only=True)
 
     class Meta:
         model = Appointment
         fields = (
-            'id', 'client_name', 'client_phone',
-            'service', 'service_name', 'professional', 'professional_name',
-            'start_datetime', 'end_datetime', 'duration_minutes',
-            'status', 'notes', 'created_at'
+            'id',
+            'client_name',
+            'client_phone',
+            'service',
+            'service_name',
+            'professional',
+            'professional_name',
+            'start_datetime',
+            'end_datetime',
+            'duration_minutes',
+            'status',
+            'notes',
+            'created_at',
         )
         read_only_fields = ('end_datetime', 'created_at')

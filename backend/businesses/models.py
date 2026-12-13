@@ -1,4 +1,5 @@
 from django.db import models
+
 from users.models import User
 
 
@@ -34,8 +35,9 @@ class Service(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
-        return f"{self.business.name} - {self.name}"
-    
+        return f'{self.business.name} - {self.name}'
+
+
 class Professional(models.Model):
     business = models.ForeignKey(Business, on_delete=models.CASCADE, related_name='professionals')
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='professional_profile')
@@ -46,4 +48,4 @@ class Professional(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
-        return f"{self.user.get_full_name()} - {self.business.name}"
+        return f'{self.user.get_full_name()} - {self.business.name}'

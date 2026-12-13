@@ -1,0 +1,6 @@
+# Normalize line endings: LF in the repo, so diffs don't flip between Windows and CI
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.ico binary

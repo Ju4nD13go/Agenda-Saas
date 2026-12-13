@@ -36,6 +36,10 @@ DJANGO_SETTINGS_MODULE = "core.settings"
 python_files = ["tests.py", "test_*.py"]
 addopts = "--reuse-db -q"
 
+[tool.coverage.run]
+source = ["."]
+omit = [".venv/*", "*/migrations/*", "*/tests/*", "*/tests.py", "conftest.py", "manage.py", "core/factories.py"]
+
 [tool.ruff]
 line-length = 100
 target-version = "py313"

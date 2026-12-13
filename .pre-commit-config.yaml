@@ -18,8 +18,14 @@ repos:
         name: block .env files
         entry: real .env files must not be committed (use .env.example)
         language: fail
-        files: (^|/)\.env(\..*)?$
-        exclude: \.env\.example$
+        files: (?i)(^|/)([^/]*\.env(\.[^/]*)?|\.envrc|\.env~)$
+        exclude: (?i)\.env\.example$
+
+  # Scans staged content for keys and tokens, wherever they are pasted
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.7

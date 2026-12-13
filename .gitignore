@@ -1,7 +1,12 @@
 # Secrets: never commit real environment files (only .env.example)
 .env
 .env.*
+*.env
+*.env.*
+.envrc
+.env~
 !.env.example
+!*.env.example
 
 # Python
 __pycache__/

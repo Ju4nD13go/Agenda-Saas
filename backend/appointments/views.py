@@ -1,4 +1,5 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from django.utils import timezone
 from rest_framework import status
@@ -10,6 +11,14 @@ from businesses.models import Business, Professional, Service
 
 from .models import Appointment, Schedule
 from .serializers import AppointmentSerializer, ScheduleSerializer, TimeBlockSerializer
+
+
+def parse_business_datetime(value, tz):
+    """Parse an ISO 8601 string; a naive value is read as the business's local time."""
+    parsed = datetime.fromisoformat(value)
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=tz)
+    return parsed
 
 
 @api_view(['GET', 'POST'])
@@ -95,11 +104,7 @@ def available_slots(request, business_slug, professional_id, service_id):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    from datetime import datetime
-
-    import pytz
-
-    bogota_tz = pytz.timezone('America/Bogota')
+    business_tz = ZoneInfo(business.timezone)
 
     try:
         selected_date = datetime.strptime(date_str, '%Y-%m-%d').date()
@@ -110,7 +115,7 @@ def available_slots(request, business_slug, professional_id, service_id):
         )
 
     # No permitir fechas pasadas
-    if selected_date < timezone.now().astimezone(bogota_tz).date():
+    if selected_date < timezone.now().astimezone(business_tz).date():
         return Response(
             {'error': 'No puedes consultar disponibilidad en fechas pasadas'},
             status=status.HTTP_400_BAD_REQUEST,
@@ -124,36 +129,36 @@ def available_slots(request, business_slug, professional_id, service_id):
 
     duration = timedelta(minutes=service.duration_minutes)
     slots = []
-    now_bogota = timezone.now().astimezone(bogota_tz)
-    current = bogota_tz.localize(datetime.combine(selected_date, schedule.start_time))
-    end = bogota_tz.localize(datetime.combine(selected_date, schedule.end_time))
+    now = timezone.now()
+    current = datetime.combine(selected_date, schedule.start_time, tzinfo=business_tz)
+    end = datetime.combine(selected_date, schedule.end_time, tzinfo=business_tz)
 
+    # Filter by overlap with the working day, not by calendar date: a date lookup uses the
+    # server's zone and misses blocks that started the day before.
     existing_appointments = professional.appointments.filter(
-        start_datetime__date=selected_date, status__in=['confirmed', 'pending']
+        start_datetime__lt=end, end_datetime__gt=current, status__in=['confirmed', 'pending']
     )
-    time_blocks_list = professional.time_blocks.filter(start_datetime__date=selected_date)
+    time_blocks_list = professional.time_blocks.filter(
+        start_datetime__lt=end, end_datetime__gt=current
+    )
 
     while current + duration <= end:
         slot_end = current + duration
         is_available = True
 
         # No mostrar slots en el pasado
-        if slot_end <= now_bogota:
+        if slot_end <= now:
             current += duration
             continue
 
         for apt in existing_appointments:
-            apt_start = apt.start_datetime.astimezone(bogota_tz)
-            apt_end = apt.end_datetime.astimezone(bogota_tz)
-            if current < apt_end and slot_end > apt_start:
+            if current < apt.end_datetime and slot_end > apt.start_datetime:
                 is_available = False
                 break
 
         if is_available:
             for block in time_blocks_list:
-                block_start = block.start_datetime.astimezone(bogota_tz)
-                block_end = block.end_datetime.astimezone(bogota_tz)
-                if current < block_end and slot_end > block_start:
+                if current < block.end_datetime and slot_end > block.start_datetime:
                     is_available = False
                     break
 
@@ -215,25 +220,16 @@ def create_appointment(request, business_slug):
             {'error': 'Profesional o servicio no encontrado'}, status=status.HTTP_404_NOT_FOUND
         )
 
-    from datetime import datetime
-
-    import pytz
-
-    bogota_tz = pytz.timezone('America/Bogota')
-
     try:
-        start_datetime = datetime.fromisoformat(start_datetime_str)
-    except ValueError:
+        start_datetime = parse_business_datetime(start_datetime_str, ZoneInfo(business.timezone))
+    except (TypeError, ValueError):
         return Response(
             {'error': 'Formato de fecha invalido. Usa ISO 8601: YYYY-MM-DDTHH:MM:SS'},
             status=status.HTTP_400_BAD_REQUEST,
         )
 
     # Validar que la cita no sea en el pasado
-    start_aware = (
-        bogota_tz.localize(start_datetime) if start_datetime.tzinfo is None else start_datetime
-    )
-    if start_aware <= timezone.now().astimezone(bogota_tz):
+    if start_datetime <= timezone.now():
         return Response(
             {'error': 'No puedes agendar una cita en el pasado'}, status=status.HTTP_400_BAD_REQUEST
         )
@@ -360,25 +356,16 @@ def manual_appointment(request):
             {'error': 'Profesional o servicio no encontrado'}, status=status.HTTP_404_NOT_FOUND
         )
 
-    from datetime import datetime
-
-    import pytz
-
-    bogota_tz = pytz.timezone('America/Bogota')
-
     try:
-        start_datetime = datetime.fromisoformat(start_datetime_str)
-    except ValueError:
+        start_datetime = parse_business_datetime(start_datetime_str, ZoneInfo(business.timezone))
+    except (TypeError, ValueError):
         return Response(
             {'error': 'Formato de fecha inválido. Usa ISO 8601: YYYY-MM-DDTHH:MM:SS'},
             status=status.HTTP_400_BAD_REQUEST,
         )
 
     # Validar que la cita no sea en el pasado
-    start_aware = (
-        bogota_tz.localize(start_datetime) if start_datetime.tzinfo is None else start_datetime
-    )
-    if start_aware <= timezone.now().astimezone(bogota_tz):
+    if start_datetime <= timezone.now():
         return Response(
             {'error': 'No puedes agendar una cita en el pasado'}, status=status.HTTP_400_BAD_REQUEST
         )

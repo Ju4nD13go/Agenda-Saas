@@ -12,7 +12,7 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
-from appointments.models import Appointment
+from appointments.models import Appointment, TimeBlock
 from core.factories import BusinessFactory, ProfessionalFactory, ScheduleFactory, ServiceFactory
 
 pytestmark = pytest.mark.django_db
@@ -84,6 +84,22 @@ class TestAvailableSlots:
             client_phone='3000000000',
             start_datetime=local(day, 9, tz_name),
             end_datetime=local(day, 10, tz_name),
+        )
+
+        response = api_client.get(
+            slots_url(business, professional, service), {'date': day.isoformat()}
+        )
+
+        assert response.status_code == 200
+        assert response.data['slots'] == ['10:00']
+
+    def test_time_block_that_started_the_day_before_blocks_slots(self, api_client):
+        business, service, professional, day = make_business()
+        TimeBlock.objects.create(
+            professional=professional,
+            start_datetime=local(day - dt.timedelta(days=1), 20, 'America/Bogota'),
+            end_datetime=local(day, 10, 'America/Bogota'),
+            reason='Incapacidad',
         )
 
         response = api_client.get(

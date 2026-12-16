@@ -1,0 +1,3 @@
+# Only for verified false positives. One fingerprint (commit:file:rule:line) per entry, with the reason.
+# Made-up password used by the registration test
+a4fcfc78a6402f092c779d0782d41ec2fd811bea:backend/users/tests/test_register.py:generic-api-key:35

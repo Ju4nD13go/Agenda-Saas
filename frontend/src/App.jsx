@@ -18,7 +18,14 @@ import SettingsPage from './pages/dashboard/SettingsPage'
 // Public
 import BookingPage from './pages/public/BookingPage'
 
-const queryClient = new QueryClient()
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      // Retry only connection or server problems: a 4xx answer will not change by asking again
+      retry: (failures, error) => !(error.response?.status < 500) && failures < 3,
+    },
+  },
+})
 
 function PrivateRoute({ children }) {
   const { isAuthenticated } = useAuthStore()

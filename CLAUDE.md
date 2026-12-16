@@ -1,0 +1,109 @@
+# Agenda SaaS
+
+Plataforma de reservas online para pequeños negocios de servicios en Colombia
+(barberías, peluquerías, spas, uñas, consultorios). Fase actual: **beta gratuita y
+cerrada**. Todavía no se cobra; la meta es que 5–10 negocios reales la usen y la amen.
+
+El plan maestro con el roadmap semanal y los criterios de aceptación vive en el doc
+"Agenda SaaS — Plan maestro". Si una tarea no encaja en la semana actual, pregúntale
+a Juan antes de hacerla.
+
+## Usuarios
+
+- **Dueño** (owner): configura negocio, servicios, profesionales y horarios; gestiona la agenda; ve reportes.
+- **Profesional** (staff): ve y gestiona solo su propia agenda.
+- **Cliente final**: reserva, cancela o reprograma desde la página pública, sin cuenta.
+
+## Facilidad de uso (regla principal del producto)
+
+Debe ser muy fácil de usar y de aprender para alguien que conoce poco de tecnología. En cada pantalla:
+
+- Pide solo lo indispensable y deja clara la acción principal.
+- Usa palabras de todos los días, sin términos técnicos.
+- Muestra qué se espera antes de que la persona se equivoque; si hay un error, di cómo corregirlo.
+- Entre dos soluciones, elige la que un principiante entienda sin ayuda.
+
+## Stack
+
+- Backend: Python 3.13, Django 6.0, Django REST Framework, PostgreSQL, drf-spectacular (OpenAPI).
+- Tareas en segundo plano: framework de tareas de Django 6 (backend en base de datos) + cron. Sin Redis en la beta.
+- Email: Resend. **Nada de WhatsApp API** (cobra por mensaje); solo enlaces `wa.me`.
+- Frontend: React 19 + Vite, migrando a TypeScript; TanStack Query, React Router 7, shadcn/ui + Tailwind 4, react-hook-form + zod, Zustand. PWA.
+- Pruebas: pytest + factory_boy (backend), Vitest + Testing Library (frontend), Playwright (E2E).
+- Calidad: uv, ruff, pre-commit, ESLint, Prettier. CI en GitHub Actions.
+
+## Comandos
+
+```bash
+docker compose up -d                       # PostgreSQL local
+cd backend && uv sync                      # dependencias
+uv run python manage.py migrate
+uv run python manage.py runserver          # http://localhost:8000
+uv run pytest                              # pruebas backend
+uv run ruff check . && uv run ruff format .
+cd frontend && npm install && npm run dev  # http://localhost:5173
+npm run lint && npm run test && npm run build
+```
+
+(El frontend todavía no tiene Vitest: `npm run test` no existe hasta que se configure.)
+
+## Reglas de arquitectura (no negociables)
+
+1. **Aislamiento entre negocios.** Toda consulta del panel se filtra por el negocio del usuario
+   autenticado a través de una sola capa (mixin/queryset). Nunca aceptes `business_id` del cliente.
+   Todo endpoint nuevo lleva una prueba que intenta acceder a datos de otro negocio y debe fallar.
+2. **Disponibilidad en un solo lugar.** La lógica de espacios libres y validación de reservas vive en
+   `appointments/services/availability.py`. Reserva pública, cita manual y cálculo de slots la usan igual.
+   Debe validar: horario del profesional, bloqueos, que el profesional ofrezca el servicio, fecha futura.
+3. **Sin cruces.** La base de datos impide citas activas solapadas del mismo profesional
+   (restricción de exclusión de PostgreSQL). La creación de citas corre dentro de una transacción.
+4. **Fechas.** Siempre con zona horaria: `zoneinfo`, nunca `pytz`. Se guardan en UTC y se muestran en
+   la zona del negocio. En el frontend no uses `toISOString()` para obtener "la fecha de hoy".
+5. **Snapshots.** Precio y duración del servicio se copian a la cita al reservar.
+6. **Auditoría.** Cada cambio de estado de una cita queda registrado (quién, cuándo, de qué a qué).
+7. **Datos públicos mínimos.** Los endpoints públicos nunca exponen emails ni teléfonos del equipo.
+8. **Habeas Data (Ley 1581 de 2012).** La reserva guarda la autorización del cliente con fecha y versión
+   de la política. No agregues datos personales nuevos sin justificarlo.
+
+## Seguridad
+
+- Nunca leas, imprimas ni subas archivos `.env` ni secretos. Usa `.env.example` para documentar variables.
+- Endpoints públicos con throttling; registro y reserva con Cloudflare Turnstile.
+- Auth: token de acceso en memoria, refresh en cookie httpOnly `Secure` `SameSite`.
+- Ante la duda de seguridad, delega en el subagente `security-reviewer`.
+
+## Convenciones
+
+- Código, nombres y commits en inglés; **textos de la interfaz en español de Colombia**, claros y cálidos.
+- Commits convencionales: `feat:`, `fix:`, `test:`, `refactor:`, `chore:`, `docs:`.
+- GitFlow: `feature/<nombre>` desde `develop` → PR a `develop` → `main` al cierre de cada semana.
+- Pruebas primero en la lógica de dominio (TDD). Un bug arreglado lleva su prueba de regresión.
+- Componentes de UI: shadcn/ui, mobile-first, accesibles (WCAG AA), modo claro y oscuro.
+
+## Definición de "terminado"
+
+- [ ] Cumple los criterios de aceptación del issue.
+- [ ] Pruebas nuevas en verde; lint y build en verde.
+- [ ] Probado en ancho de celular (375 px).
+- [ ] Revisado por `code-reviewer`; si toca auth, permisos, datos personales o endpoints públicos, también por `security-reviewer`.
+- [ ] Documentación y `.env.example` actualizados si aplica.
+
+## Cómo trabajar con Juan
+
+- Juan tiene menos de 10 horas por semana: prioriza lo que desbloquea el checkpoint semanal.
+- Si algo es ambiguo, **pregunta en lugar de asumir**.
+- Antes de cambios grandes, entra en modo plan y muestra el plan.
+- Explica las decisiones técnicas en pocas líneas: Juan está aprendiendo y quiere entender el porqué.
+
+## Deuda conocida (diciembre 2026)
+
+- `backend/.env` ya no está en ninguna rama y la clave se rotó; sigue visible en los PR #1 y #2 hasta que GitHub Support los limpie.
+- Notificaciones siguen en Celery + Redis + SendGrid (migrar a tareas de Django 6 + Resend en la semana 3).
+- `SIMPLE_JWT` tiene `BLACKLIST_AFTER_ROTATION` sin la app `token_blacklist` instalada.
+- La reserva pública no valida horario, bloqueos ni servicios del profesional; no hay transacción.
+- `service_ids` acepta servicios de otros negocios; la vista pública expone emails de profesionales.
+- Slug de negocio duplicado da 500; `Business.objects.get(owner=...)` falla con dos negocios.
+- Reportes calculan ingresos con el precio actual del servicio.
+- El cliente final no recibe ninguna notificación.
+- Los tokens de sesión se guardan en `localStorage` (issue #12).
+- Sin pruebas de aislamiento entre negocios; el frontend no tiene pruebas y tiene 5 páginas vacías.

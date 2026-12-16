@@ -7,7 +7,8 @@ services:
       POSTGRES_USER: agenda_user
       POSTGRES_PASSWORD: agenda_pass
     ports:
-      - "5433:5432"
+      # Bind to localhost only: never expose the dev database on shared Wi-Fi
+      - "127.0.0.1:5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -20,7 +21,7 @@ services:
     image: redis:7-alpine
     container_name: agenda_redis
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     healthcheck:

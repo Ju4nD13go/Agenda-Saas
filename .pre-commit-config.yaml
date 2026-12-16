@@ -1,0 +1,37 @@
+# Install once with:  cd backend && uv run pre-commit install
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-yaml
+      - id: check-toml
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: check-added-large-files
+      - id: detect-private-key
+      - id: check-merge-conflict
+
+  # Blocks committing real environment files (only .env.example is allowed)
+  - repo: local
+    hooks:
+      - id: no-env-files
+        name: block .env files
+        entry: real .env files must not be committed (use .env.example)
+        language: fail
+        files: (?i)(^|/)([^/]*\.env(\.[^/]*)?|\.envrc|\.env~)$
+        exclude: (?i)\.env\.example$
+
+  # Scans staged content for keys and tokens, wherever they are pasted
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.7
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+        files: ^backend/
+      - id: ruff-format
+        files: ^backend/

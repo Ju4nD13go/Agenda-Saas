@@ -1,136 +1,88 @@
 # Agenda SaaS
 
-Plataforma de agenda y reservas online para PYMEs de servicios.  
-Stack: React 18 + Python/Django 5 + PostgreSQL + Celery + Redis.
+Plataforma de reservas online para pequeños negocios de servicios en Colombia
+(barberías, peluquerías, spas, uñas, consultorios).
 
----
+Stack: Django + Django REST Framework + PostgreSQL (backend) · React 19 + Vite (frontend).
 
-## Requisitos previos
+## Requisitos
 
-- Python 3.12+
-- Node.js 20+
-- Docker + Docker Compose
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (abierto y corriendo)
+- [uv](https://docs.astral.sh/uv/getting-started/installation/) (instala Python 3.13 solo, si hace falta)
+- Node.js 24
 - Git
 
----
+## Levantar el proyecto (menos de 10 minutos)
 
-## Setup local
-
-### 1. Clonar el repositorio
+### 1. Clonar y levantar la base de datos
 
 ```bash
-git clone https://github.com/tu-usuario/agenda-saas.git
-cd agenda-saas
-```
-
-### 2. Levantar servicios (PostgreSQL + Redis)
-
-```bash
+git clone https://github.com/Ju4nD13go/Agenda-Saas.git
+cd Agenda-Saas
 docker compose up -d
 ```
 
-### 3. Configurar el backend (Django)
+PostgreSQL queda en `localhost:5433` (y Redis en `6379`, para los recordatorios).
+
+### 2. Backend
 
 ```bash
 cd backend
-python -m venv venv
-source venv/bin/activate        # Windows: venv\Scripts\activate
-pip install -r requirements.txt
-
-cp .env.example .env            # edita .env con tus valores
-python manage.py migrate
-python manage.py createsuperuser
-python manage.py runserver      # → localhost:8000
+uv sync                                  # crea .venv e instala todo
+cp .env.example .env                     # en PowerShell: Copy-Item .env.example .env
+uv run python -c "from django.core.management.utils import get_random_secret_key as k; print(k())"
 ```
 
-### 4. Configurar el frontend (React)
+Pega la clave que imprime el último comando en `SECRET_KEY` dentro de `backend/.env`.
+El resto de valores de `.env.example` ya coinciden con `docker-compose.yml`.
+
+```bash
+uv run python manage.py migrate
+uv run pytest                            # todo debe salir en verde
+uv run python manage.py createsuperuser  # opcional, para entrar a /admin
+uv run python manage.py runserver        # http://localhost:8000
+```
+
+### 3. Frontend
+
+En otra terminal:
 
 ```bash
 cd frontend
 npm install
-npm run dev                     # → localhost:5173
+npm run dev                              # http://localhost:5173
 ```
 
-### 5. Iniciar Celery (recordatorios automáticos)
+### 4. Hooks de pre-commit (una sola vez)
 
 ```bash
 cd backend
-source venv/bin/activate
-celery -A core worker -l info
+uv run pre-commit install
 ```
 
----
+Antes de cada commit se corren ruff, limpieza de espacios y un bloqueo que impide subir archivos `.env`.
 
-## Estructura del proyecto
+## Comandos útiles
 
-```
-agenda-saas/
-├── backend/
-│   ├── core/                 # Configuración Django (settings, urls, wsgi)
-│   ├── apps/
-│   │   ├── users/            # M1: Autenticación y roles
-│   │   ├── businesses/       # M2-M4: Negocio, servicios, staff
-│   │   ├── appointments/     # M5-M7: Horarios, reservas, agenda
-│   │   ├── notifications/    # M8: Emails y WhatsApp
-│   │   └── subscriptions/    # M9-M10: Pagos y reportes
-│   ├── requirements.txt
-│   ├── manage.py
-│   └── .env.example
-├── frontend/
-│   ├── src/
-│   │   ├── pages/
-│   │   ├── components/
-│   │   ├── hooks/
-│   │   ├── services/         # Llamadas a la API
-│   │   └── store/            # Estado global (Zustand)
-│   ├── package.json
-│   └── vite.config.js
-├── .github/
-│   └── workflows/
-│       └── ci.yml
-├── docker-compose.yml
-├── .gitignore
-└── README.md
-```
-
----
-
-## Scripts útiles
-
-| Comando | Descripción |
-|---------|-------------|
-| `docker compose up -d` | Levantar DB y Redis |
-| `docker compose down` | Detener servicios |
-| `python manage.py makemigrations` | Crear migraciones |
-| `python manage.py migrate` | Aplicar migraciones |
-| `pytest` | Correr tests |
-| `npm run build` | Build de producción |
-
----
+| Comando | Para qué |
+| --- | --- |
+| `docker compose up -d` / `docker compose down` | Encender / apagar PostgreSQL y Redis |
+| `uv run pytest` | Pruebas del backend |
+| `uv run ruff check . && uv run ruff format .` | Lint y formato del backend |
+| `uv run python manage.py makemigrations` | Crear migraciones |
+| `npm run lint && npm run build` | Lint y build del frontend |
 
 ## Variables de entorno
 
-Copia `backend/.env.example` a `backend/.env` y completa:
+Todas están documentadas en [`backend/.env.example`](backend/.env.example).
+**Nunca subas `backend/.env`**: está en `.gitignore`, pre-commit lo bloquea y la CI falla si aparece.
 
-- `SECRET_KEY` — genera una con `python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"`
-- `SENDGRID_API_KEY` — cuenta gratuita en sendgrid.com
-- `STRIPE_SECRET_KEY` — usar clave de **test** durante desarrollo
-- El resto de las variables están documentadas en el archivo `.env.example`
-
----
-
-## Flujo de ramas
+## Ramas
 
 ```
-main        ← solo merges al final de cada sprint (código listo para producción)
-develop     ← rama de integración
-feature/*   ← una rama por funcionalidad (ej: feature/auth-jwt)
+main        ← se actualiza al cierre de cada semana (checkpoint aprobado)
+develop     ← integración
+feature/*   ← una rama por funcionalidad, PR a develop
 ```
 
----
-
-## Equipo
-
-| Rol | Persona |
-|-----|---------|
-| Desarrollador fullstack | Juan |
+La CI (GitHub Actions) corre lint, pruebas y build en cada PR y en cada push a `main` y `develop`.

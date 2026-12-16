@@ -2,8 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
 import api from '../../services/api'
-import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card'
-import { Badge } from '../../components/ui/badge'
+import { Card, CardContent } from '../../components/ui/card'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
 
@@ -25,7 +24,7 @@ const statusLabels = {
 
 export default function AgendaPage() {
   const queryClient = useQueryClient()
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0])
+  const [date, setDate] = useState(() => new Date().toLocaleDateString('en-CA')) // YYYY-MM-DD, local day
 
   const { data: appointments = [], isLoading } = useQuery({
     queryKey: ['appointments', date],

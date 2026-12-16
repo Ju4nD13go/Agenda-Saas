@@ -2,8 +2,9 @@ from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-from .models import Business, Service, Professional
-from .serializers import BusinessSerializer, ServiceSerializer, ProfessionalSerializer
+
+from .models import Business, Professional, Service
+from .serializers import BusinessSerializer, ProfessionalSerializer, ServiceSerializer
 
 
 @api_view(['POST'])
@@ -22,7 +23,9 @@ def my_business(request):
     try:
         business = Business.objects.get(owner=request.user)
     except Business.DoesNotExist:
-        return Response({'error': 'No tienes un negocio registrado'}, status=status.HTTP_404_NOT_FOUND)
+        return Response(
+            {'error': 'No tienes un negocio registrado'}, status=status.HTTP_404_NOT_FOUND
+        )
 
     if request.method == 'GET':
         serializer = BusinessSerializer(business)
@@ -42,7 +45,9 @@ def services(request):
     try:
         business = Business.objects.get(owner=request.user)
     except Business.DoesNotExist:
-        return Response({'error': 'No tienes un negocio registrado'}, status=status.HTTP_404_NOT_FOUND)
+        return Response(
+            {'error': 'No tienes un negocio registrado'}, status=status.HTTP_404_NOT_FOUND
+        )
 
     if request.method == 'GET':
         all_services = business.services.all()
@@ -77,14 +82,17 @@ def service_detail(request, pk):
         service.is_active = False
         service.save()
         return Response({'message': 'Servicio desactivado'}, status=status.HTTP_200_OK)
-    
+
+
 @api_view(['GET', 'POST'])
 @permission_classes([IsAuthenticated])
 def professionals(request):
     try:
         business = Business.objects.get(owner=request.user)
     except Business.DoesNotExist:
-        return Response({'error': 'No tienes un negocio registrado'}, status=status.HTTP_404_NOT_FOUND)
+        return Response(
+            {'error': 'No tienes un negocio registrado'}, status=status.HTTP_404_NOT_FOUND
+        )
 
     if request.method == 'GET':
         all_professionals = business.professionals.filter(is_active=True)
@@ -95,12 +103,17 @@ def professionals(request):
         email = request.data.get('email')
         try:
             from users.models import User
-            user = User.objects.get(email=email)
+
+            user = User.objects.get_by_natural_key(str(email))
         except User.DoesNotExist:
-            return Response({'error': 'No existe un usuario con ese email'}, status=status.HTTP_404_NOT_FOUND)
+            return Response(
+                {'error': 'No existe un usuario con ese email'}, status=status.HTTP_404_NOT_FOUND
+            )
 
         if Professional.objects.filter(user=user, business=business).exists():
-            return Response({'error': 'Este profesional ya está registrado'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response(
+                {'error': 'Este profesional ya está registrado'}, status=status.HTTP_400_BAD_REQUEST
+            )
 
         professional = Professional.objects.create(
             business=business,

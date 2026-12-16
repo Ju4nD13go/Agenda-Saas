@@ -1,14 +1,12 @@
 from django.contrib.auth.models import AbstractUser, UserManager
 from django.db import models
+from django.db.models.functions import Lower
 
 
 class EmailUserManager(UserManager):
     def get_by_natural_key(self, email):
-        """Log in ignoring case; an exact match wins for accounts older than this rule."""
-        try:
-            return super().get_by_natural_key(email)
-        except self.model.DoesNotExist:
-            return self.get(email__iexact=email)
+        """Find an account by email ignoring case: phone keyboards capitalize the first letter."""
+        return self.get(email__iexact=email)
 
 
 class User(AbstractUser):
@@ -19,6 +17,15 @@ class User(AbstractUser):
     REQUIRED_FIELDS = ['username']
 
     objects = EmailUserManager()
+
+    class Meta(AbstractUser.Meta):
+        constraints = [
+            models.UniqueConstraint(
+                Lower('email'),
+                name='unique_email_ignoring_case',
+                violation_error_message='Ya hay una cuenta con este correo.',
+            )
+        ]
 
     def __str__(self):
         return self.email

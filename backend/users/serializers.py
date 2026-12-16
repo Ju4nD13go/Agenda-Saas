@@ -2,9 +2,12 @@ from uuid import uuid4
 
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
 from rest_framework import serializers
 
 from .models import User
+
+EMAIL_TAKEN = 'Ya hay una cuenta con este correo. Inicia sesión.'
 
 
 class RegisterSerializer(serializers.ModelSerializer):
@@ -16,8 +19,11 @@ class RegisterSerializer(serializers.ModelSerializer):
         fields = ('email', 'password', 'first_name', 'last_name', 'phone')
 
     def validate_email(self, value):
+        if not value.isascii():
+            # Lookalike letters would let one address pass for another
+            raise serializers.ValidationError('Escribe el correo sin tildes ni letras especiales.')
         if User.objects.filter(email__iexact=value).exists():
-            raise serializers.ValidationError('Ya hay una cuenta con este correo. Inicia sesión.')
+            raise serializers.ValidationError(EMAIL_TAKEN)
         return value.lower()
 
     def validate(self, attrs):
@@ -32,13 +38,17 @@ class RegisterSerializer(serializers.ModelSerializer):
         return attrs
 
     def create(self, validated_data):
-        user = User.objects.create_user(
-            # People log in with their email; Django still requires a unique username
-            username=uuid4().hex,
-            email=validated_data['email'],
-            password=validated_data['password'],
-            first_name=validated_data.get('first_name', ''),
-            last_name=validated_data.get('last_name', ''),
-            phone=validated_data.get('phone', ''),
-        )
-        return user
+        try:
+            with transaction.atomic():
+                return User.objects.create_user(
+                    # People log in with their email; Django still requires a unique username
+                    username=uuid4().hex,
+                    email=validated_data['email'],
+                    password=validated_data['password'],
+                    first_name=validated_data.get('first_name', ''),
+                    last_name=validated_data.get('last_name', ''),
+                    phone=validated_data.get('phone', ''),
+                )
+        except IntegrityError as error:
+            # Two sign-ups with the same email at the same time
+            raise serializers.ValidationError({'email': [EMAIL_TAKEN]}) from error

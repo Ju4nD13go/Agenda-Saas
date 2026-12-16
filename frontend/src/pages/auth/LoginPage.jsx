@@ -34,11 +34,13 @@ export default function LoginPage() {
       toast.success('Bienvenido')
       navigate('/dashboard')
     } catch (error) {
-      toast.error(
-        error.response?.status === 401
-          ? 'El correo o la contraseña no coinciden. Revísalos e inténtalo de nuevo.'
-          : 'No pudimos conectarnos. Revisa tu internet e inténtalo de nuevo.'
-      )
+      if (error.response?.status === 401) {
+        toast.error('El correo o la contraseña no coinciden. Revísalos e inténtalo de nuevo.')
+      } else if (error.response) {
+        toast.error('Tuvimos un problema de nuestro lado. Inténtalo de nuevo en unos minutos.')
+      } else {
+        toast.error('No pudimos conectarnos. Revisa tu internet e inténtalo de nuevo.')
+      }
     } finally {
       setLoading(false)
     }

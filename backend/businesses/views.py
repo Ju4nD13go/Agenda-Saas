@@ -104,7 +104,7 @@ def professionals(request):
         try:
             from users.models import User
 
-            user = User.objects.get(email=email)
+            user = User.objects.get_by_natural_key(str(email))
         except User.DoesNotExist:
             return Response(
                 {'error': 'No existe un usuario con ese email'}, status=status.HTTP_404_NOT_FOUND

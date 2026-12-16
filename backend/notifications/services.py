@@ -1,5 +1,8 @@
+from zoneinfo import ZoneInfo
+
 from decouple import config
 from django.utils import timezone
+from django.utils.html import format_html, format_html_join
 from sendgrid import SendGridAPIClient
 from sendgrid.helpers.mail import Mail
 
@@ -37,24 +40,38 @@ def send_email(to_email, subject, html_content, appointment, notification_type):
         return False
 
 
+def one_line(text):
+    return ' '.join(str(text).split())
+
+
+def appointment_table(appointment):
+    """Appointment details as HTML. format_html escapes every value: visitors write some of them."""
+    start = appointment.start_datetime.astimezone(ZoneInfo(appointment.business.timezone))
+    time = f'{start.hour % 12 or 12}:{start:%M} {"a. m." if start.hour < 12 else "p. m."}'
+    rows = [
+        ('Cliente', appointment.client_name),
+        ('Teléfono', appointment.client_phone),
+        ('Servicio', appointment.service.name),
+        ('Profesional', appointment.professional.user.get_full_name()),
+        ('Fecha', f'{start:%d/%m/%Y}'),
+        ('Hora', time),
+    ]
+    return format_html(
+        '<table>{}</table>',
+        format_html_join('', '<tr><td><strong>{}:</strong></td><td>{}</td></tr>', rows),
+    )
+
+
 def send_confirmation(appointment):
-    owner_email = appointment.business.owner.email
-    subject = f'Nueva cita agendada - {appointment.client_name}'
-    html_content = f"""
-    <h2>Nueva cita agendada</h2>
-    <p>Se ha agendado una nueva cita en <strong>{appointment.business.name}</strong>:</p>
-    <table>
-        <tr><td><strong>Cliente:</strong></td><td>{appointment.client_name}</td></tr>
-        <tr><td><strong>Teléfono:</strong></td><td>{appointment.client_phone}</td></tr>
-        <tr><td><strong>Servicio:</strong></td><td>{appointment.service.name}</td></tr>
-        <tr><td><strong>Profesional:</strong></td><td>{appointment.professional.user.get_full_name()}</td></tr>
-        <tr><td><strong>Fecha:</strong></td><td>{appointment.start_datetime.strftime('%d/%m/%Y')}</td></tr>
-        <tr><td><strong>Hora:</strong></td><td>{appointment.start_datetime.strftime('%I:%M %p')}</td></tr>
-    </table>
-    """
+    html_content = format_html(
+        '<h2>Nueva cita agendada</h2>'
+        '<p>Se ha agendado una nueva cita en <strong>{}</strong>:</p>{}',
+        appointment.business.name,
+        appointment_table(appointment),
+    )
     return send_email(
-        to_email=owner_email,
-        subject=subject,
+        to_email=appointment.business.owner.email,
+        subject=f'Nueva cita agendada - {one_line(appointment.client_name)}',
         html_content=html_content,
         appointment=appointment,
         notification_type='confirmation',
@@ -62,26 +79,18 @@ def send_confirmation(appointment):
 
 
 def send_reminder(appointment, hours_before=24):
-    owner_email = appointment.business.owner.email
-    notification_type = 'reminder_24h' if hours_before == 24 else 'reminder_1h'
-    tiempo = 'mañana' if hours_before == 24 else 'en 1 hora'
-    subject = f'Recordatorio - Cita de {appointment.client_name} {tiempo}'
-    html_content = f"""
-    <h2>Recordatorio de cita</h2>
-    <p>Recuerda que tienes una cita {tiempo} en <strong>{appointment.business.name}</strong>:</p>
-    <table>
-        <tr><td><strong>Cliente:</strong></td><td>{appointment.client_name}</td></tr>
-        <tr><td><strong>Teléfono:</strong></td><td>{appointment.client_phone}</td></tr>
-        <tr><td><strong>Servicio:</strong></td><td>{appointment.service.name}</td></tr>
-        <tr><td><strong>Profesional:</strong></td><td>{appointment.professional.user.get_full_name()}</td></tr>
-        <tr><td><strong>Fecha:</strong></td><td>{appointment.start_datetime.strftime('%d/%m/%Y')}</td></tr>
-        <tr><td><strong>Hora:</strong></td><td>{appointment.start_datetime.strftime('%I:%M %p')}</td></tr>
-    </table>
-    """
+    when = 'mañana' if hours_before == 24 else 'en 1 hora'
+    html_content = format_html(
+        '<h2>Recordatorio de cita</h2>'
+        '<p>Recuerda que tienes una cita {} en <strong>{}</strong>:</p>{}',
+        when,
+        appointment.business.name,
+        appointment_table(appointment),
+    )
     return send_email(
-        to_email=owner_email,
-        subject=subject,
+        to_email=appointment.business.owner.email,
+        subject=f'Recordatorio - Cita de {one_line(appointment.client_name)} {when}',
         html_content=html_content,
         appointment=appointment,
-        notification_type=notification_type,
+        notification_type='reminder_24h' if hours_before == 24 else 'reminder_1h',
     )

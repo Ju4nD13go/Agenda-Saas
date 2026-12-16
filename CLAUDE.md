@@ -14,6 +14,15 @@ a Juan antes de hacerla.
 - **Profesional** (staff): ve y gestiona solo su propia agenda.
 - **Cliente final**: reserva, cancela o reprograma desde la página pública, sin cuenta.
 
+## Facilidad de uso (regla principal del producto)
+
+Debe ser muy fácil de usar y de aprender para alguien que conoce poco de tecnología. En cada pantalla:
+
+- Pide solo lo indispensable y deja clara la acción principal.
+- Usa palabras de todos los días, sin términos técnicos.
+- Muestra qué se espera antes de que la persona se equivoque; si hay un error, di cómo corregirlo.
+- Entre dos soluciones, elige la que un principiante entienda sin ayuda.
+
 ## Stack
 
 - Backend: Python 3.13, Django 6.0, Django REST Framework, PostgreSQL, drf-spectacular (OpenAPI).
@@ -96,6 +105,5 @@ npm run lint && npm run test && npm run build
 - Slug de negocio duplicado da 500; `Business.objects.get(owner=...)` falla con dos negocios.
 - Reportes calculan ingresos con el precio actual del servicio.
 - El cliente final no recibe ninguna notificación.
-- Correos: la hora sale en UTC y los datos del cliente no se escapan en el HTML (issue #11).
-- Los tokens de sesión se guardan en `localStorage` y el registro no usa `AUTH_PASSWORD_VALIDATORS`.
+- Los tokens de sesión se guardan en `localStorage` (issue #12).
 - Sin pruebas de aislamiento entre negocios; el frontend no tiene pruebas y tiene 5 páginas vacías.

@@ -1,30 +1,43 @@
 import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import toast from 'react-hot-toast'
+import { Check, Circle } from 'lucide-react'
 import api from '../../services/api'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
 import { Label } from '../../components/ui/label'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../components/ui/card'
 
+// Same rules as AUTH_PASSWORD_VALIDATORS in the backend, which has the final word.
+// The last one needs the server's list of common passwords, so it is only a hint here.
+const passwordRules = [
+  { label: 'Tiene 8 caracteres o más', test: (value) => value.length >= 8 },
+  { label: 'No tiene solo números', test: (value) => value !== '' && !/^\d+$/.test(value) },
+]
+
 const schema = z.object({
   first_name: z.string().min(2, 'Mínimo 2 caracteres'),
   last_name: z.string().min(2, 'Mínimo 2 caracteres'),
   email: z.string().email('Email inválido'),
   username: z.string().min(3, 'Mínimo 3 caracteres'),
-  password: z.string().min(8, 'Mínimo 8 caracteres'),
+  password: z
+    .string()
+    .refine((value) => passwordRules.every((rule) => rule.test(value)), {
+      message: 'Tu contraseña todavía no cumple los criterios',
+    }),
 })
 
 export default function RegisterPage() {
   const navigate = useNavigate()
   const [loading, setLoading] = useState(false)
 
-  const { register, handleSubmit, setError, formState: { errors } } = useForm({
+  const { register, handleSubmit, setError, control, formState: { errors } } = useForm({
     resolver: zodResolver(schema)
   })
+  const password = useWatch({ control, name: 'password', defaultValue: '' })
 
   const onSubmit = async (data) => {
     setLoading(true)
@@ -102,9 +115,33 @@ export default function RegisterPage() {
                 id="password"
                 type="password"
                 placeholder="••••••••"
+                autoComplete="new-password"
+                aria-describedby="password-rules"
+                aria-invalid={!!errors.password}
                 {...register('password')}
               />
-              {errors.password && <p className="text-sm text-red-500">{errors.password.message}</p>}
+              {errors.password && (
+                <p role="alert" className="text-sm text-red-600">{errors.password.message}</p>
+              )}
+              <div id="password-rules" className="space-y-1 text-sm text-gray-600">
+                <p>Tu contraseña debe cumplir esto:</p>
+                <ul className="space-y-1">
+                  {passwordRules.map(({ label, test }) => {
+                    const met = test(password)
+                    const Icon = met ? Check : Circle
+                    return (
+                      <li key={label} className={`flex items-center gap-2 ${met ? 'text-green-700' : ''}`}>
+                        <Icon className="size-4 shrink-0" aria-hidden="true" />
+                        <span>
+                          {label}
+                          <span className="sr-only">{met ? ' (cumplido)' : ' (pendiente)'}</span>
+                        </span>
+                      </li>
+                    )
+                  })}
+                </ul>
+                <p>Evita claves comunes o parecidas a tu nombre, usuario o email.</p>
+              </div>
             </div>
             <Button type="submit" className="w-full" disabled={loading}>
               {loading ? 'Creando cuenta...' : 'Crear cuenta'}

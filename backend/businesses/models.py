@@ -1,5 +1,15 @@
+from zoneinfo import available_timezones
+
+from django.core.exceptions import ValidationError
 from django.db import models
+
 from users.models import User
+
+
+def validate_time_zone(value):
+    """Only IANA names zoneinfo can load (e.g. America/Bogota); anything else would 500."""
+    if value not in available_timezones():
+        raise ValidationError('Zona horaria no válida. Usa un nombre como America/Bogota.')
 
 
 class Business(models.Model):
@@ -10,7 +20,9 @@ class Business(models.Model):
     address = models.CharField(max_length=255, blank=True)
     phone = models.CharField(max_length=20, blank=True)
     logo_url = models.URLField(blank=True)
-    timezone = models.CharField(max_length=50, default='America/Bogota')
+    timezone = models.CharField(
+        max_length=50, default='America/Bogota', validators=[validate_time_zone]
+    )
     currency = models.CharField(max_length=3, default='COP')
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -34,8 +46,9 @@ class Service(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
-        return f"{self.business.name} - {self.name}"
-    
+        return f'{self.business.name} - {self.name}'
+
+
 class Professional(models.Model):
     business = models.ForeignKey(Business, on_delete=models.CASCADE, related_name='professionals')
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='professional_profile')
@@ -46,4 +59,4 @@ class Professional(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
-        return f"{self.user.get_full_name()} - {self.business.name}"
+        return f'{self.user.get_full_name()} - {self.business.name}'

@@ -1,0 +1,56 @@
+[project]
+name = "agenda-saas-backend"
+version = "0.1.0"
+description = "Agenda SaaS API (Django + DRF)"
+requires-python = ">=3.13"
+dependencies = [
+    "django>=5.1.4,<5.2",
+    "djangorestframework>=3.15.2",
+    "djangorestframework-simplejwt>=5.3.1",
+    "django-cors-headers>=4.4.0",
+    "psycopg2-binary>=2.9.10",
+    "python-decouple>=3.8",
+    # IANA time zones for zoneinfo (Windows has no system tz database)
+    "tzdata>=2024.1",
+    # Background tasks and email until the Django tasks + Resend migration (week 3)
+    "celery>=5.4.0",
+    "redis>=5.2.0",
+    "sendgrid>=6.11.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.4",
+    "pytest-django>=4.9.0",
+    "pytest-cov>=6.0.0",
+    "factory-boy>=3.3.1",
+    "ruff>=0.8.0",
+    "pre-commit>=4.0.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "core.settings"
+python_files = ["tests.py", "test_*.py"]
+addopts = "--reuse-db -q"
+
+[tool.coverage.run]
+source = ["."]
+omit = [".venv/*", "*/migrations/*", "*/tests/*", "*/tests.py", "conftest.py", "manage.py", "core/factories.py"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+extend-exclude = ["**/migrations/*"]
+
+[tool.ruff.lint]
+# E/F: errors, I: import order, UP: modern syntax, B: likely bugs, DJ: Django rules
+select = ["E", "F", "I", "UP", "B", "DJ"]
+ignore = [
+    "E501", # long lines are handled by the formatter
+]
+
+[tool.ruff.format]
+quote-style = "single"

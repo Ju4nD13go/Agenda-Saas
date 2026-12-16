@@ -1,4 +1,5 @@
 from django.db import models
+
 from appointments.models import Appointment
 
 
@@ -21,7 +22,9 @@ class Notification(models.Model):
         ('failed', 'Fallido'),
     ]
 
-    appointment = models.ForeignKey(Appointment, on_delete=models.CASCADE, related_name='notifications')
+    appointment = models.ForeignKey(
+        Appointment, on_delete=models.CASCADE, related_name='notifications'
+    )
     type = models.CharField(max_length=20, choices=TYPE_CHOICES)
     channel = models.CharField(max_length=20, choices=CHANNEL_CHOICES, default='email')
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
@@ -30,4 +33,4 @@ class Notification(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
-        return f"{self.appointment} - {self.type} - {self.status}"
+        return f'{self.appointment} - {self.type} - {self.status}'

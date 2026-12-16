@@ -1,4 +1,41 @@
+# Secrets: never commit real environment files (only .env.example)
+.env
+.env.*
+*.env
+*.env.*
+.envrc
+.env~
+!.env.example
+!*.env.example
 
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+*.egg-info/
+staticfiles/
+media/
 
-#Ignore vscode AI rules
-.github\instructions\codacy.instructions.md
+# Node / frontend
+node_modules/
+dist/
+coverage/
+
+# Editors and OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Claude Code: personal settings stay local
+.claude/settings.local.json
+
+# Editor AI rules (Codacy)
+.github/instructions/codacy.instructions.md

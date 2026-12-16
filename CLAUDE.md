@@ -88,7 +88,7 @@ npm run lint && npm run test && npm run build
 
 ## Deuda conocida (diciembre 2026)
 
-- `backend/.env` estuvo publicado: ya no está en git, pero sigue en el historial hasta correr `git filter-repo`.
+- `backend/.env` ya no está en ninguna rama y la clave se rotó; sigue visible en los PR #1 y #2 hasta que GitHub Support los limpie.
 - Notificaciones siguen en Celery + Redis + SendGrid (migrar a tareas de Django 6 + Resend en la semana 3).
 - `SIMPLE_JWT` tiene `BLACKLIST_AFTER_ROTATION` sin la app `token_blacklist` instalada.
 - La reserva pública no valida horario, bloqueos ni servicios del profesional; no hay transacción.
@@ -96,4 +96,6 @@ npm run lint && npm run test && npm run build
 - Slug de negocio duplicado da 500; `Business.objects.get(owner=...)` falla con dos negocios.
 - Reportes calculan ingresos con el precio actual del servicio.
 - El cliente final no recibe ninguna notificación.
-- Pocas pruebas (solo zonas horarias de slots y reservas); el frontend tiene 5 páginas vacías.
+- Correos: la hora sale en UTC y los datos del cliente no se escapan en el HTML (issue #11).
+- Los tokens de sesión se guardan en `localStorage` y el registro no usa `AUTH_PASSWORD_VALIDATORS`.
+- Sin pruebas de aislamiento entre negocios; el frontend no tiene pruebas y tiene 5 páginas vacías.

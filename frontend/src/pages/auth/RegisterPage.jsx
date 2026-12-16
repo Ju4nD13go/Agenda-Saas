@@ -22,7 +22,7 @@ export default function RegisterPage() {
   const navigate = useNavigate()
   const [loading, setLoading] = useState(false)
 
-  const { register, handleSubmit, formState: { errors } } = useForm({
+  const { register, handleSubmit, setError, formState: { errors } } = useForm({
     resolver: zodResolver(schema)
   })
 
@@ -33,8 +33,16 @@ export default function RegisterPage() {
       toast.success('Cuenta creada. Inicia sesión.')
       navigate('/login')
     } catch (error) {
-      const msg = error.response?.data?.email?.[0] || 'Error al registrarse'
-      toast.error(msg)
+      const data = error.response?.data ?? {}
+      const fields = Object.keys(schema.shape).filter((field) => Array.isArray(data[field]))
+      fields.forEach((field, index) => {
+        setError(field, { message: data[field].join(' ') }, { shouldFocus: index === 0 })
+      })
+      toast.error(
+        fields.length > 0
+          ? 'Revisa los campos marcados'
+          : 'No pudimos crear tu cuenta. Inténtalo de nuevo.'
+      )
     } finally {
       setLoading(false)
     }

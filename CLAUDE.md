@@ -96,6 +96,5 @@ npm run lint && npm run test && npm run build
 - Slug de negocio duplicado da 500; `Business.objects.get(owner=...)` falla con dos negocios.
 - Reportes calculan ingresos con el precio actual del servicio.
 - El cliente final no recibe ninguna notificación.
-- Correos: la hora sale en UTC y los datos del cliente no se escapan en el HTML (issue #11).
-- Los tokens de sesión se guardan en `localStorage` y el registro no usa `AUTH_PASSWORD_VALIDATORS`.
+- Los tokens de sesión se guardan en `localStorage` (issue #12).
 - Sin pruebas de aislamiento entre negocios; el frontend no tiene pruebas y tiene 5 páginas vacías.

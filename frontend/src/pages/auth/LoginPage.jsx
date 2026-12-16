@@ -6,14 +6,15 @@ import { z } from 'zod'
 import toast from 'react-hot-toast'
 import api from '../../services/api'
 import useAuthStore from '../../store/authStore'
+import PasswordInput from '../../components/PasswordInput'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
 import { Label } from '../../components/ui/label'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../components/ui/card'
 
 const schema = z.object({
-  email: z.string().email('Email inválido'),
-  password: z.string().min(8, 'Mínimo 8 caracteres'),
+  email: z.string().email('Escribe un correo completo, como nombre@gmail.com'),
+  password: z.string().min(1, 'Escribe tu contraseña'),
 })
 
 export default function LoginPage() {
@@ -32,8 +33,12 @@ export default function LoginPage() {
       login(response.data)
       toast.success('Bienvenido')
       navigate('/dashboard')
-    } catch {
-      toast.error('Email o contraseña incorrectos')
+    } catch (error) {
+      toast.error(
+        error.response?.status === 401
+          ? 'El correo o la contraseña no coinciden. Revísalos e inténtalo de nuevo.'
+          : 'No pudimos conectarnos. Revisa tu internet e inténtalo de nuevo.'
+      )
     } finally {
       setLoading(false)
     }
@@ -49,24 +54,24 @@ export default function LoginPage() {
         <CardContent>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="email">Correo electrónico</Label>
               <Input
                 id="email"
                 type="email"
-                placeholder="tu@email.com"
+                placeholder="nombre@gmail.com"
+                autoComplete="email"
                 {...register('email')}
               />
-              {errors.email && <p className="text-sm text-red-500">{errors.email.message}</p>}
+              {errors.email && <p className="text-sm text-red-600">{errors.email.message}</p>}
             </div>
             <div className="space-y-2">
               <Label htmlFor="password">Contraseña</Label>
-              <Input
+              <PasswordInput
                 id="password"
-                type="password"
-                placeholder="••••••••"
+                autoComplete="current-password"
                 {...register('password')}
               />
-              {errors.password && <p className="text-sm text-red-500">{errors.password.message}</p>}
+              {errors.password && <p className="text-sm text-red-600">{errors.password.message}</p>}
             </div>
             <Button type="submit" className="w-full" disabled={loading}>
               {loading ? 'Iniciando sesión...' : 'Iniciar sesión'}

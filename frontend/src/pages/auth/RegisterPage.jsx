@@ -6,23 +6,24 @@ import { z } from 'zod'
 import toast from 'react-hot-toast'
 import { Check, Circle } from 'lucide-react'
 import api from '../../services/api'
+import useAuthStore from '../../store/authStore'
+import PasswordInput from '../../components/PasswordInput'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
 import { Label } from '../../components/ui/label'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../components/ui/card'
 
-// Same rules as AUTH_PASSWORD_VALIDATORS in the backend, which has the final word.
-// The last one needs the server's list of common passwords, so it is only a hint here.
+// The backend (AUTH_PASSWORD_VALIDATORS) has the final word: it also rejects common passwords
+// and passwords that look like the person's name or email.
 const passwordRules = [
   { label: 'Tiene 8 caracteres o más', test: (value) => value.length >= 8 },
-  { label: 'No tiene solo números', test: (value) => value !== '' && !/^\d+$/.test(value) },
+  { label: 'Incluye al menos una letra', test: (value) => /\p{L}/u.test(value) },
 ]
 
 const schema = z.object({
-  first_name: z.string().min(2, 'Mínimo 2 caracteres'),
-  last_name: z.string().min(2, 'Mínimo 2 caracteres'),
-  email: z.string().email('Email inválido'),
-  username: z.string().min(3, 'Mínimo 3 caracteres'),
+  first_name: z.string().trim().min(2, 'Escribe tu nombre'),
+  last_name: z.string().trim().min(2, 'Escribe tu apellido'),
+  email: z.string().email('Escribe un correo completo, como nombre@gmail.com'),
   password: z
     .string()
     .refine((value) => passwordRules.every((rule) => rule.test(value)), {
@@ -32,6 +33,7 @@ const schema = z.object({
 
 export default function RegisterPage() {
   const navigate = useNavigate()
+  const { login } = useAuthStore()
   const [loading, setLoading] = useState(false)
 
   const { register, handleSubmit, setError, control, formState: { errors } } = useForm({
@@ -43,21 +45,31 @@ export default function RegisterPage() {
     setLoading(true)
     try {
       await api.post('/users/register/', data)
-      toast.success('Cuenta creada. Inicia sesión.')
-      navigate('/login')
     } catch (error) {
-      const data = error.response?.data ?? {}
-      const fields = Object.keys(schema.shape).filter((field) => Array.isArray(data[field]))
+      const serverErrors = error.response?.data ?? {}
+      const fields = Object.keys(schema.shape).filter((field) => Array.isArray(serverErrors[field]))
       fields.forEach((field, index) => {
-        setError(field, { message: data[field].join(' ') }, { shouldFocus: index === 0 })
+        setError(field, { message: serverErrors[field].join(' ') }, { shouldFocus: index === 0 })
       })
       toast.error(
         fields.length > 0
           ? 'Revisa los campos marcados'
           : 'No pudimos crear tu cuenta. Inténtalo de nuevo.'
       )
-    } finally {
       setLoading(false)
+      return
+    }
+
+    // The account exists from here on: a failure below must not suggest signing up again
+    try {
+      const { email, password } = data
+      const response = await api.post('/auth/token/', { email, password })
+      login(response.data)
+      toast.success('¡Listo! Tu cuenta está creada.')
+      navigate('/dashboard')
+    } catch {
+      toast.success('Tu cuenta está creada. Ahora inicia sesión.')
+      navigate('/login')
     }
   }
 
@@ -78,7 +90,7 @@ export default function RegisterPage() {
                   placeholder="Juan"
                   {...register('first_name')}
                 />
-                {errors.first_name && <p className="text-sm text-red-500">{errors.first_name.message}</p>}
+                {errors.first_name && <p className="text-sm text-red-600">{errors.first_name.message}</p>}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="last_name">Apellido</Label>
@@ -87,34 +99,24 @@ export default function RegisterPage() {
                   placeholder="Pérez"
                   {...register('last_name')}
                 />
-                {errors.last_name && <p className="text-sm text-red-500">{errors.last_name.message}</p>}
+                {errors.last_name && <p className="text-sm text-red-600">{errors.last_name.message}</p>}
               </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="email">Correo electrónico</Label>
               <Input
                 id="email"
                 type="email"
-                placeholder="tu@email.com"
+                placeholder="nombre@gmail.com"
+                autoComplete="email"
                 {...register('email')}
               />
-              {errors.email && <p className="text-sm text-red-500">{errors.email.message}</p>}
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="username">Usuario</Label>
-              <Input
-                id="username"
-                placeholder="juanperez"
-                {...register('username')}
-              />
-              {errors.username && <p className="text-sm text-red-500">{errors.username.message}</p>}
+              {errors.email && <p className="text-sm text-red-600">{errors.email.message}</p>}
             </div>
             <div className="space-y-2">
               <Label htmlFor="password">Contraseña</Label>
-              <Input
+              <PasswordInput
                 id="password"
-                type="password"
-                placeholder="••••••••"
                 autoComplete="new-password"
                 aria-describedby="password-rules"
                 aria-invalid={!!errors.password}
@@ -140,7 +142,7 @@ export default function RegisterPage() {
                     )
                   })}
                 </ul>
-                <p>Evita claves comunes o parecidas a tu nombre, usuario o email.</p>
+                <p>Evita claves comunes o parecidas a tu nombre o correo.</p>
               </div>
             </div>
             <Button type="submit" className="w-full" disabled={loading}>

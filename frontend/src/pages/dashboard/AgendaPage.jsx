@@ -24,7 +24,7 @@ const statusLabels = {
 
 export default function AgendaPage() {
   const queryClient = useQueryClient()
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0])
+  const [date, setDate] = useState(() => new Date().toLocaleDateString('en-CA')) // YYYY-MM-DD, local day
 
   const { data: appointments = [], isLoading } = useQuery({
     queryKey: ['appointments', date],

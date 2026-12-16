@@ -15,7 +15,6 @@ def register_and_login(email):
     client = APIClient()
     data = {
         'email': email,
-        'username': email.split('@')[0],
         'password': PASSWORD,
         'first_name': 'Laura',
         'last_name': 'Gómez',

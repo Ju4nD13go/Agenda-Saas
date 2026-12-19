@@ -50,7 +50,13 @@ class ProfessionalSerializer(serializers.ModelSerializer):
     email = serializers.EmailField(source='user.email', read_only=True)
     services = ServiceSerializer(many=True, read_only=True)
     service_ids = serializers.PrimaryKeyRelatedField(
-        many=True, queryset=Service.objects.all(), write_only=True, source='services'
+        many=True,
+        queryset=Service.objects.none(),
+        write_only=True,
+        source='services',
+        error_messages={
+            'does_not_exist': 'Ese servicio no existe o está desactivado en tu negocio.'
+        },
     )
 
     class Meta:
@@ -67,6 +73,15 @@ class ProfessionalSerializer(serializers.ModelSerializer):
             'created_at',
         )
         read_only_fields = ('created_at',)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Only services of the owner's own business can be assigned (rule 1)
+        business = self.context.get('business')
+        if business is not None:
+            self.fields['service_ids'].child_relation.queryset = business.services.filter(
+                is_active=True
+            )
 
     def get_full_name(self, obj):
         return obj.user.get_full_name() or obj.user.email

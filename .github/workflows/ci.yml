@@ -80,6 +80,8 @@ jobs:
           uv run python manage.py makemigrations --check --dry-run
       - name: Tests
         run: uv run pytest --create-db --cov --cov-report=term-missing
+      - name: Appointments coverage (80 % minimum)
+        run: uv run coverage report --include='appointments/*' --fail-under=80
 
   frontend:
     name: Frontend (lint + build)

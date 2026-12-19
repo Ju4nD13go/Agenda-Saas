@@ -1,7 +1,10 @@
+from django.db import IntegrityError, transaction
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+
+from users.models import User
 
 from .models import Business, Professional, Service
 from .serializers import BusinessSerializer, ProfessionalSerializer, ServiceSerializer
@@ -100,33 +103,58 @@ def professionals(request):
         return Response(serializer.data)
 
     elif request.method == 'POST':
-        email = request.data.get('email')
-        try:
-            from users.models import User
+        return add_professional(request, business)
 
-            user = User.objects.get_by_natural_key(str(email))
-        except User.DoesNotExist:
-            return Response(
-                {'error': 'No existe un usuario con ese email'}, status=status.HTTP_404_NOT_FOUND
-            )
 
-        if Professional.objects.filter(user=user, business=business).exists():
-            return Response(
-                {'error': 'Este profesional ya está registrado'}, status=status.HTTP_400_BAD_REQUEST
-            )
+# One answer for "no account" and "already on another team": an owner must not learn
+# anything about other businesses' staff from this endpoint.
+CANNOT_ADD = (
+    'No pudimos agregar a esta persona. Revisa que el correo esté bien escrito, que ya '
+    'tenga una cuenta en Agenda y que no trabaje en otro negocio.'
+)
 
-        professional = Professional.objects.create(
-            business=business,
-            user=user,
-            bio=request.data.get('bio', ''),
-            photo_url=request.data.get('photo_url', ''),
+
+def add_professional(request, business):
+    if not isinstance(request.data, dict):
+        return Response({'error': CANNOT_ADD}, status=status.HTTP_400_BAD_REQUEST)
+    try:
+        user = User.objects.get_by_natural_key(str(request.data.get('email')))
+    except User.DoesNotExist:
+        return Response({'error': CANNOT_ADD}, status=status.HTTP_400_BAD_REQUEST)
+
+    existing = Professional.objects.filter(user=user).first()
+    if existing is not None and existing.business_id == business.pk:
+        return Response(
+            {'error': 'Este profesional ya está en tu equipo'}, status=status.HTTP_400_BAD_REQUEST
         )
-        service_ids = request.data.get('service_ids', [])
-        if service_ids:
-            professional.services.set(service_ids)
+    if existing is not None:
+        return Response({'error': CANNOT_ADD}, status=status.HTTP_400_BAD_REQUEST)
 
-        serializer = ProfessionalSerializer(professional)
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
+    details = ProfessionalSerializer(
+        data={
+            'bio': request.data.get('bio', ''),
+            'photo_url': request.data.get('photo_url', ''),
+            'service_ids': request.data.get('service_ids', []),
+        },
+        context={'business': business},
+        partial=True,
+    )
+    if not details.is_valid():
+        return Response(details.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    services = details.validated_data.pop('services', [])
+    try:
+        with transaction.atomic():
+            professional = Professional.objects.create(
+                business=business, user=user, **details.validated_data
+            )
+            professional.services.set(services)
+    except IntegrityError:
+        # Another business added the same person at the same moment
+        return Response({'error': CANNOT_ADD}, status=status.HTTP_400_BAD_REQUEST)
+
+    serializer = ProfessionalSerializer(professional, context={'business': business})
+    return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
 @api_view(['PUT', 'DELETE'])
@@ -139,7 +167,9 @@ def professional_detail(request, pk):
         return Response({'error': 'No encontrado'}, status=status.HTTP_404_NOT_FOUND)
 
     if request.method == 'PUT':
-        serializer = ProfessionalSerializer(professional, data=request.data, partial=True)
+        serializer = ProfessionalSerializer(
+            professional, data=request.data, partial=True, context={'business': business}
+        )
         if serializer.is_valid():
             serializer.save()
             return Response(serializer.data)

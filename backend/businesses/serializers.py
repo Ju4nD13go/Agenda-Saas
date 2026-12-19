@@ -70,3 +70,26 @@ class ProfessionalSerializer(serializers.ModelSerializer):
 
     def get_full_name(self, obj):
         return obj.user.get_full_name() or obj.user.email
+
+
+class PublicProfessionalSerializer(serializers.ModelSerializer):
+    """What clients see on the booking page: never the team's email or phone (rule 7)."""
+
+    full_name = serializers.SerializerMethodField()
+    services = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Professional
+        fields = ('id', 'full_name', 'bio', 'photo_url', 'services')
+
+    def get_services(self, obj):
+        # Filtered in Python so the view's prefetch is reused
+        bookable = [
+            service
+            for service in obj.services.all()
+            if service.is_active and service.business_id == obj.business_id
+        ]
+        return ServiceSerializer(bookable, many=True).data
+
+    def get_full_name(self, obj):
+        return obj.user.get_full_name() or 'Profesional'

@@ -6,6 +6,8 @@ from django.utils.html import format_html, format_html_join
 from sendgrid import SendGridAPIClient
 from sendgrid.helpers.mail import Mail
 
+from core.formatting import format_time
+
 from .models import Notification
 
 
@@ -47,7 +49,7 @@ def one_line(text):
 def appointment_table(appointment):
     """Appointment details as HTML. format_html escapes every value: visitors write some of them."""
     start = appointment.start_datetime.astimezone(ZoneInfo(appointment.business.timezone))
-    time = f'{start.hour % 12 or 12}:{start:%M} {"a. m." if start.hour < 12 else "p. m."}'
+    time = format_time(start)
     rows = [
         ('Cliente', appointment.client_name),
         ('Teléfono', appointment.client_phone),

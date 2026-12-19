@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from django.utils import timezone
@@ -11,6 +11,7 @@ from businesses.models import Business, Professional, Service
 
 from .models import Appointment, Schedule
 from .serializers import AppointmentSerializer, ScheduleSerializer, TimeBlockSerializer
+from .services.availability import BookingError, free_slots, validate_booking
 
 
 def parse_business_datetime(value, tz):
@@ -91,7 +92,7 @@ def time_blocks(request, professional_id):
 @permission_classes([AllowAny])
 def available_slots(request, business_slug, professional_id, service_id):
     try:
-        business = Business.objects.get(slug=business_slug)
+        business = Business.objects.get(slug=business_slug, is_active=True)
         professional = business.professionals.get(pk=professional_id, is_active=True)
         service = business.services.get(pk=service_id, is_active=True)
     except (Business.DoesNotExist, Professional.DoesNotExist, Service.DoesNotExist):
@@ -121,53 +122,13 @@ def available_slots(request, business_slug, professional_id, service_id):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    day_of_week = selected_date.weekday()
-    try:
-        schedule = professional.schedules.get(day_of_week=day_of_week, is_working=True)
-    except Schedule.DoesNotExist:
-        return Response({'slots': []})
-
-    duration = timedelta(minutes=service.duration_minutes)
-    slots = []
-    now = timezone.now()
-    current = datetime.combine(selected_date, schedule.start_time, tzinfo=business_tz)
-    end = datetime.combine(selected_date, schedule.end_time, tzinfo=business_tz)
-
-    # Filter by overlap with the working day, not by calendar date: a date lookup uses the
-    # server's zone and misses blocks that started the day before.
-    existing_appointments = professional.appointments.filter(
-        start_datetime__lt=end, end_datetime__gt=current, status__in=['confirmed', 'pending']
+    slots = free_slots(professional, service, selected_date)
+    return Response(
+        {
+            'date': date_str,
+            'slots': [slot.astimezone(business_tz).strftime('%H:%M') for slot in slots],
+        }
     )
-    time_blocks_list = professional.time_blocks.filter(
-        start_datetime__lt=end, end_datetime__gt=current
-    )
-
-    while current + duration <= end:
-        slot_end = current + duration
-        is_available = True
-
-        # No mostrar slots en el pasado
-        if slot_end <= now:
-            current += duration
-            continue
-
-        for apt in existing_appointments:
-            if current < apt.end_datetime and slot_end > apt.start_datetime:
-                is_available = False
-                break
-
-        if is_available:
-            for block in time_blocks_list:
-                if current < block.end_datetime and slot_end > block.start_datetime:
-                    is_available = False
-                    break
-
-        if is_available:
-            slots.append(current.strftime('%H:%M'))
-
-        current += duration
-
-    return Response({'date': date_str, 'slots': slots})
 
 
 @api_view(['GET'])
@@ -178,13 +139,20 @@ def public_business(request, business_slug):
     except Business.DoesNotExist:
         return Response({'error': 'Negocio no encontrado'}, status=status.HTTP_404_NOT_FOUND)
 
-    from businesses.serializers import BusinessSerializer, ProfessionalSerializer, ServiceSerializer
+    from businesses.serializers import (
+        BusinessSerializer,
+        PublicProfessionalSerializer,
+        ServiceSerializer,
+    )
 
     data = {
         'business': BusinessSerializer(business).data,
         'services': ServiceSerializer(business.services.filter(is_active=True), many=True).data,
-        'professionals': ProfessionalSerializer(
-            business.professionals.filter(is_active=True), many=True
+        'professionals': PublicProfessionalSerializer(
+            business.professionals.filter(is_active=True)
+            .select_related('user')
+            .prefetch_related('services'),
+            many=True,
         ).data,
     }
     return Response(data)
@@ -228,24 +196,10 @@ def create_appointment(request, business_slug):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    # Validar que la cita no sea en el pasado
-    if start_datetime <= timezone.now():
-        return Response(
-            {'error': 'No puedes agendar una cita en el pasado'}, status=status.HTTP_400_BAD_REQUEST
-        )
-
-    end_datetime = start_datetime + timedelta(minutes=service.duration_minutes)
-
-    conflict = professional.appointments.filter(
-        start_datetime__lt=end_datetime,
-        end_datetime__gt=start_datetime,
-        status__in=['confirmed', 'pending'],
-    ).exists()
-
-    if conflict:
-        return Response(
-            {'error': 'Ese horario ya esta ocupado'}, status=status.HTTP_400_BAD_REQUEST
-        )
+    try:
+        end_datetime = validate_booking(professional, service, start_datetime)
+    except BookingError as error:
+        return Response({'error': str(error)}, status=status.HTTP_400_BAD_REQUEST)
 
     appointment = Appointment.objects.create(
         business=business,
@@ -364,24 +318,10 @@ def manual_appointment(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    # Validar que la cita no sea en el pasado
-    if start_datetime <= timezone.now():
-        return Response(
-            {'error': 'No puedes agendar una cita en el pasado'}, status=status.HTTP_400_BAD_REQUEST
-        )
-
-    end_datetime = start_datetime + timedelta(minutes=service.duration_minutes)
-
-    conflict = professional.appointments.filter(
-        start_datetime__lt=end_datetime,
-        end_datetime__gt=start_datetime,
-        status__in=['confirmed', 'pending'],
-    ).exists()
-
-    if conflict:
-        return Response(
-            {'error': 'Ese horario ya está ocupado'}, status=status.HTTP_400_BAD_REQUEST
-        )
+    try:
+        end_datetime = validate_booking(professional, service, start_datetime)
+    except BookingError as error:
+        return Response({'error': str(error)}, status=status.HTTP_400_BAD_REQUEST)
 
     appointment = Appointment.objects.create(
         business=business,

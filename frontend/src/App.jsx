@@ -1,7 +1,10 @@
+import { useEffect } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Toaster } from 'react-hot-toast'
 import useAuthStore from './store/authStore'
+import { startSession } from './services/session'
+import { Button } from './components/ui/button'
 
 // Auth
 import LoginPage from './pages/auth/LoginPage'
@@ -27,17 +30,44 @@ const queryClient = new QueryClient({
   },
 })
 
+function SessionGate({ children }) {
+  const status = useAuthStore((state) => state.status)
+  if (status === 'checking') {
+    return (
+      <div className="min-h-screen flex items-center justify-center text-gray-500" role="status">
+        Cargando...
+      </div>
+    )
+  }
+  if (status === 'offline') {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4 p-6 text-center">
+        <p className="text-gray-700">
+          No pudimos conectarnos. Revisa tu internet e inténtalo de nuevo.
+        </p>
+        <Button onClick={startSession}>Intentar de nuevo</Button>
+      </div>
+    )
+  }
+  return children
+}
+
 function PrivateRoute({ children }) {
-  const { isAuthenticated } = useAuthStore()
-  return isAuthenticated ? children : <Navigate to="/login" />
+  const status = useAuthStore((state) => state.status)
+  return <SessionGate>{status === 'in' ? children : <Navigate to="/login" />}</SessionGate>
 }
 
 function PublicRoute({ children }) {
-  const { isAuthenticated } = useAuthStore()
-  return !isAuthenticated ? children : <Navigate to="/dashboard" />
+  const status = useAuthStore((state) => state.status)
+  return <SessionGate>{status === 'in' ? <Navigate to="/dashboard" /> : children}</SessionGate>
 }
 
 export default function App() {
+  useEffect(() => {
+    // Clients booking on a public page have no account: no need to look for a session
+    if (!window.location.pathname.startsWith('/book/')) startSession()
+  }, [])
+
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>

@@ -99,11 +99,10 @@ npm run lint && npm run test && npm run build
 
 - `backend/.env` ya no está en ninguna rama y la clave se rotó; sigue visible en los PR #1 y #2 hasta que GitHub Support los limpie.
 - Notificaciones siguen en Celery + Redis + SendGrid (migrar a tareas de Django 6 + Resend en la semana 3).
-- `SIMPLE_JWT` tiene `BLACKLIST_AFTER_ROTATION` sin la app `token_blacklist` instalada.
 - Slug de negocio duplicado da 500; `Business.objects.get(owner=...)` falla con dos negocios.
 - Los cambios de estado de una cita todavía no quedan en un registro de auditoría (regla 6).
 - El cliente final no recibe ninguna notificación.
-- Los tokens de sesión se guardan en `localStorage` (issue #12).
+- Las sesiones cerradas se acumulan en la tabla de `token_blacklist`; falta un cron con `flushexpiredtokens` (semana 8).
 - El frontend no tiene pruebas y tiene 5 páginas vacías.
 - Un dueño puede agregar como profesional a cualquier persona con cuenta, sin que ella acepte (invitaciones en la semana 3).
 - Cada vista del panel busca el negocio por su cuenta (`Business.objects.get(owner=...)`), no por una sola capa; se resuelve con Membership en la semana 3.

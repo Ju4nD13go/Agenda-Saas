@@ -49,6 +49,7 @@ NOT_TENANT_DATA = {
     'register',
     'token_obtain_pair',
     'token_refresh',
+    'logout',
 }
 
 

@@ -1,5 +1,18 @@
 # Cambios
 
+## Semana 3: cuentas y equipo (en curso)
+
+### Para los negocios
+
+- La sesión dura 30 días y se renueva sola con el uso: el dueño casi nunca tiene que volver a iniciar sesión.
+- Si se cae el internet al abrir la app, se muestra "No pudimos conectarnos" con un botón para intentar de nuevo, en vez de sacar a la persona.
+- Al actualizar, todos deben iniciar sesión una vez.
+
+### Seguridad
+
+- La sesión ya no se guarda donde el código de la página la pueda leer: la llave corta (15 minutos) vive en memoria y la larga en una cookie protegida.
+- Cerrar sesión la anula de verdad en el servidor, y cambiar la contraseña cierra todas las sesiones abiertas.
+
 ## Semana 2: reservas confiables (en curso)
 
 ### Para los negocios

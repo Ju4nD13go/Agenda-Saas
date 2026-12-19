@@ -1,7 +1,7 @@
 import { Outlet, NavLink, useNavigate } from 'react-router-dom'
 import { Calendar, Scissors, Users, BarChart2, Settings, LogOut, Menu, X } from 'lucide-react'
 import { useState } from 'react'
-import useAuthStore from '../../store/authStore'
+import { logOut } from '../../services/session'
 import { Button } from '../ui/button'
 import { Separator } from '../ui/separator'
 
@@ -14,12 +14,15 @@ const navItems = [
 ]
 
 export default function DashboardLayout() {
-  const { logout } = useAuthStore()
   const navigate = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
-  const handleLogout = () => {
-    logout()
+  const handleLogout = async () => {
+    try {
+      await logOut()
+    } catch {
+      // Without internet the server can't be told, but this device is logged out anyway
+    }
     navigate('/login')
   }
 

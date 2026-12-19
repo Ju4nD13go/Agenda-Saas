@@ -6,7 +6,7 @@ import pytest
 from django.utils import timezone
 
 from appointments.models import Appointment
-from core.factories import BusinessFactory, ProfessionalFactory, ServiceFactory
+from core.factories import BusinessFactory, ProfessionalFactory, ScheduleFactory, ServiceFactory
 from notifications.services import send_confirmation, send_reminder
 
 pytestmark = pytest.mark.django_db
@@ -89,7 +89,9 @@ def test_owner_is_notified_even_if_the_name_is_not_text(api_client, no_real_emai
     """The booking view swallows email errors, so a crash here would go unnoticed."""
     professional = ProfessionalFactory()
     service = ServiceFactory(business=professional.business)
+    professional.services.add(service)
     tomorrow = timezone.localdate() + dt.timedelta(days=1)
+    ScheduleFactory(professional=professional, day_of_week=tomorrow.weekday())
 
     response = api_client.post(
         f'/api/appointments/public/{professional.business.slug}/book/',

@@ -100,8 +100,8 @@ npm run lint && npm run test && npm run build
 - `backend/.env` ya no está en ninguna rama y la clave se rotó; sigue visible en los PR #1 y #2 hasta que GitHub Support los limpie.
 - Notificaciones siguen en Celery + Redis + SendGrid (migrar a tareas de Django 6 + Resend en la semana 3).
 - `SIMPLE_JWT` tiene `BLACKLIST_AFTER_ROTATION` sin la app `token_blacklist` instalada.
-- La reserva pública no valida horario, bloqueos ni servicios del profesional; no hay transacción.
-- `service_ids` acepta servicios de otros negocios; la vista pública expone emails de profesionales.
+- La creación de citas no corre en transacción ni hay restricción de exclusión (issue #6).
+- `service_ids` acepta servicios de otros negocios.
 - Slug de negocio duplicado da 500; `Business.objects.get(owner=...)` falla con dos negocios.
 - Reportes calculan ingresos con el precio actual del servicio.
 - El cliente final no recibe ninguna notificación.

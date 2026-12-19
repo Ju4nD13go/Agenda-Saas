@@ -1,5 +1,20 @@
 # Cambios
 
+## Semana 2: reservas confiables (en curso)
+
+### Para los negocios
+
+- Nadie puede reservar fuera del horario de un profesional, en un bloqueo, en el pasado, a una hora ya ocupada o con un servicio que el profesional no hace. Vale igual para la reserva del cliente y para la cita que agrega el dueño.
+- Si una hora no se puede, el mensaje dice por qué y qué hacer, por ejemplo: "Pedro atiende ese día de 9:00 a. m. a 6:00 p. m. Elige una hora en ese horario."
+- Las horas libres que ve el cliente siguen exactamente esas mismas reglas y empiezan cada 30 minutos desde la apertura (9:00, 9:30, 10:00...), así no quedan huecos sueltos en la agenda.
+- Se puede reservar hasta un año adelante.
+- Importante: un profesional sin servicios asignados ya no recibe reservas. Asígnale sus servicios.
+
+### Privacidad
+
+- La página pública del negocio ya no muestra el correo de los profesionales ni servicios inactivos.
+- Para el cliente, un bloqueo del profesional (almuerzo, cita médica) se ve igual que una hora ocupada.
+
 ## Semana 1: seguridad y entorno (diciembre de 2026)
 
 Primera base estable del proyecto. Todavía no hay negocios usando la plataforma.

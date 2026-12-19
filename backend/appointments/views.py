@@ -14,6 +14,16 @@ from .models import Appointment, Schedule
 from .serializers import AppointmentSerializer, ScheduleSerializer, TimeBlockSerializer
 from .services.availability import TAKEN, BookingError, book, free_slots, is_overlap
 
+BAD_DATE = 'Revisa la fecha: debe tener el formato AAAA-MM-DD, por ejemplo 2027-01-15.'
+
+
+def is_date(value):
+    try:
+        datetime.strptime(value, '%Y-%m-%d')
+    except ValueError:
+        return False
+    return True
+
 
 def parse_business_datetime(value, tz):
     """Parse an ISO 8601 string; a naive value is read as the business's local time."""
@@ -237,6 +247,8 @@ def appointment_list(request):
     appointments = business.appointments.all().order_by('start_datetime')
 
     if date_str:
+        if not is_date(date_str):
+            return Response({'error': BAD_DATE}, status=status.HTTP_400_BAD_REQUEST)
         appointments = appointments.filter(start_datetime__date=date_str)
 
     if status_filter:
@@ -362,6 +374,8 @@ def reports(request):
 
     appointments = business.appointments.all()
 
+    if not all(is_date(value) for value in (date_from, date_to) if value):
+        return Response({'error': BAD_DATE}, status=status.HTTP_400_BAD_REQUEST)
     if date_from:
         appointments = appointments.filter(start_datetime__date__gte=date_from)
     if date_to:

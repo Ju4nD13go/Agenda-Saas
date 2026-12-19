@@ -1,4 +1,7 @@
+from django.contrib.postgres.constraints import ExclusionConstraint
+from django.contrib.postgres.fields import DateTimeRangeField, RangeBoundary, RangeOperators
 from django.db import models
+from django.db.models import Func, Q
 
 from businesses.models import Business, Professional, Service
 
@@ -41,6 +44,14 @@ class TimeBlock(models.Model):
         return f'{self.professional} bloqueado {self.start_datetime}'
 
 
+class TstzRange(Func):
+    function = 'TSTZRANGE'
+    output_field = DateTimeRangeField()
+
+
+ACTIVE_STATUSES = ('pending', 'confirmed')
+
+
 class Appointment(models.Model):
     STATUS_CHOICES = [
         ('pending', 'Pendiente'),
@@ -59,9 +70,37 @@ class Appointment(models.Model):
     client_phone = models.CharField(max_length=20)
     start_datetime = models.DateTimeField()
     end_datetime = models.DateTimeField()
+    # Copied from the service when booking, so later price changes don't rewrite history
+    price = models.DecimalField(max_digits=10, decimal_places=2)
+    duration_minutes = models.PositiveIntegerField()
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='confirmed')
     notes = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    class Meta:
+        constraints = [
+            # PostgreSQL itself refuses two active appointments of one professional that overlap.
+            # '[)' lets one appointment start exactly when the previous one ends.
+            ExclusionConstraint(
+                name='no_overlapping_active_appointments',
+                expressions=[
+                    (
+                        TstzRange('start_datetime', 'end_datetime', RangeBoundary()),
+                        RangeOperators.OVERLAPS,
+                    ),
+                    ('professional', RangeOperators.EQUAL),
+                ],
+                condition=Q(status__in=ACTIVE_STATUSES),
+            ),
+        ]
+
     def __str__(self):
         return f'{self.client_name} - {self.service.name} - {self.start_datetime}'
+
+    def save(self, *args, **kwargs):
+        # Whatever creates it (booking, admin, a script), an appointment keeps today's price
+        if self.price is None:
+            self.price = self.service.price
+        if self.duration_minutes is None:
+            self.duration_minutes = self.service.duration_minutes
+        super().save(*args, **kwargs)

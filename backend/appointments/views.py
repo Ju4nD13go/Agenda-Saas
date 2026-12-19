@@ -1,6 +1,7 @@
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
@@ -11,7 +12,7 @@ from businesses.models import Business, Professional, Service
 
 from .models import Appointment, Schedule
 from .serializers import AppointmentSerializer, ScheduleSerializer, TimeBlockSerializer
-from .services.availability import BookingError, free_slots, validate_booking
+from .services.availability import TAKEN, BookingError, book, free_slots, is_overlap
 
 
 def parse_business_datetime(value, tz):
@@ -197,20 +198,16 @@ def create_appointment(request, business_slug):
         )
 
     try:
-        end_datetime = validate_booking(professional, service, start_datetime)
+        appointment = book(
+            professional,
+            service,
+            start_datetime,
+            client_name=client_name,
+            client_phone=client_phone,
+            status='confirmed',
+        )
     except BookingError as error:
         return Response({'error': str(error)}, status=status.HTTP_400_BAD_REQUEST)
-
-    appointment = Appointment.objects.create(
-        business=business,
-        professional=professional,
-        service=service,
-        client_name=client_name,
-        client_phone=client_phone,
-        start_datetime=start_datetime,
-        end_datetime=end_datetime,
-        status='confirmed',
-    )
 
     # Enviar notificación al dueño del negocio
     try:
@@ -278,7 +275,14 @@ def appointment_detail(request, pk):
         if notes is not None:
             appointment.notes = notes
 
-        appointment.save()
+        try:
+            with transaction.atomic():
+                appointment.save()
+        except IntegrityError as error:
+            # Reactivating a cancelled appointment whose time was taken meanwhile
+            if not is_overlap(error):
+                raise
+            return Response({'error': TAKEN}, status=status.HTTP_400_BAD_REQUEST)
         serializer = AppointmentSerializer(appointment)
         return Response(serializer.data)
 
@@ -319,21 +323,17 @@ def manual_appointment(request):
         )
 
     try:
-        end_datetime = validate_booking(professional, service, start_datetime)
+        appointment = book(
+            professional,
+            service,
+            start_datetime,
+            client_name=client_name,
+            client_phone=client_phone,
+            status='confirmed',
+            notes=request.data.get('notes', ''),
+        )
     except BookingError as error:
         return Response({'error': str(error)}, status=status.HTTP_400_BAD_REQUEST)
-
-    appointment = Appointment.objects.create(
-        business=business,
-        professional=professional,
-        service=service,
-        client_name=client_name,
-        client_phone=client_phone,
-        start_datetime=start_datetime,
-        end_datetime=end_datetime,
-        status='confirmed',
-        notes=request.data.get('notes', ''),
-    )
 
     # Enviar notificación al dueño del negocio
     try:
@@ -386,8 +386,7 @@ def reports(request):
     )
 
     total_revenue = (
-        appointments.filter(status='completed').aggregate(revenue=Sum('service__price'))['revenue']
-        or 0
+        appointments.filter(status='completed').aggregate(revenue=Sum('price'))['revenue'] or 0
     )
 
     return Response(

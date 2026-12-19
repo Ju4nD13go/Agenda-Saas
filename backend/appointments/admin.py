@@ -18,4 +18,6 @@ class TimeBlockAdmin(admin.ModelAdmin):
 class AppointmentAdmin(admin.ModelAdmin):
     list_display = ('client_name', 'service', 'professional', 'start_datetime', 'status')
     list_filter = ('status',)
-    search_fields = ('client_name', 'client_email')
+    search_fields = ('client_name', 'client_phone')
+    # Copied from the service when the appointment is created (Appointment.save)
+    readonly_fields = ('price', 'duration_minutes')

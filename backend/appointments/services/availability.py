@@ -10,11 +10,14 @@ changes its clocks.
 import datetime as dt
 from zoneinfo import ZoneInfo
 
+from django.db import IntegrityError, OperationalError, connection, transaction
 from django.utils import timezone
 
+from appointments.models import ACTIVE_STATUSES, Appointment
+from businesses.models import Professional
 from core.formatting import format_time
 
-ACTIVE_STATUSES = ('pending', 'confirmed')
+TAKEN = 'Esa hora ya no está disponible. Elige otra hora.'
 # Appointments start every 30 minutes from opening time, so no unusable gaps are left
 SLOT_STEP = dt.timedelta(minutes=30)
 MAX_DAYS_AHEAD = 365
@@ -102,8 +105,53 @@ def validate_booking(professional, service, start):
         )
     # Same words for a block and an appointment: clients don't need to know which one it is
     if _overlaps(start, end, _busy_periods(professional, start, end)):
-        raise BookingError('Esa hora ya no está disponible. Elige otra hora.')
+        raise BookingError(TAKEN)
     return end
+
+
+OVERLAP_CONSTRAINT = 'no_overlapping_active_appointments'
+BUSY = 'Hay muchas reservas en este momento. Inténtalo de nuevo en unos segundos.'
+
+
+def is_overlap(error):
+    """True only when PostgreSQL refused the row because it overlaps another appointment."""
+    diag = getattr(error.__cause__, 'diag', None)
+    return getattr(diag, 'constraint_name', None) == OVERLAP_CONSTRAINT
+
+
+def book(professional, service, start, **details):
+    """Validate and create an appointment as one step; raise BookingError if it can't be booked.
+
+    Cheap checks run first without waiting. Then the professional is locked, so simultaneous
+    bookings for them wait in line and the second one sees the first. The database's
+    exclusion constraint is the last safety net.
+    """
+    validate_booking(professional, service, start)
+    try:
+        with transaction.atomic():
+            with connection.cursor() as cursor:
+                cursor.execute("SET LOCAL lock_timeout = '3s'")
+            # NO KEY: doesn't make the owner wait while adding a schedule or a block
+            Professional.objects.select_for_update(no_key=True).get(pk=professional.pk)
+            end = validate_booking(professional, service, start)
+            return Appointment.objects.create(
+                business=professional.business,
+                professional=professional,
+                service=service,
+                start_datetime=start,
+                end_datetime=end,
+                price=service.price,
+                duration_minutes=service.duration_minutes,
+                **details,
+            )
+    except IntegrityError as error:
+        if is_overlap(error):
+            raise BookingError(TAKEN) from None
+        raise
+    except OperationalError as error:
+        if getattr(error.__cause__, 'pgcode', None) == '55P03':  # lock_not_available
+            raise BookingError(BUSY) from None
+        raise
 
 
 def free_slots(professional, service, day):

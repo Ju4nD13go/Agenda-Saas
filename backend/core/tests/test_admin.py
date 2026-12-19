@@ -14,3 +14,11 @@ def test_admin_pages_load(client, model, page):
     name = f'admin:{model._meta.app_label}_{model._meta.model_name}_{page}'
 
     assert client.get(reverse(name)).status_code == 200
+
+
+@pytest.mark.parametrize('model', admin.site._registry, ids=lambda model: model.__name__)
+def test_admin_search_works(client, model):
+    client.force_login(UserFactory(is_staff=True, is_superuser=True))
+    name = f'admin:{model._meta.app_label}_{model._meta.model_name}_changelist'
+
+    assert client.get(reverse(name), {'q': 'Carlos'}).status_code == 200

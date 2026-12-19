@@ -22,7 +22,6 @@ class AppointmentSerializer(serializers.ModelSerializer):
     professional_name = serializers.CharField(
         source='professional.user.get_full_name', read_only=True
     )
-    duration_minutes = serializers.IntegerField(source='service.duration_minutes', read_only=True)
 
     class Meta:
         model = Appointment
@@ -37,8 +36,9 @@ class AppointmentSerializer(serializers.ModelSerializer):
             'start_datetime',
             'end_datetime',
             'duration_minutes',
+            'price',
             'status',
             'notes',
             'created_at',
         )
-        read_only_fields = ('end_datetime', 'created_at')
+        read_only_fields = ('end_datetime', 'duration_minutes', 'price', 'created_at')

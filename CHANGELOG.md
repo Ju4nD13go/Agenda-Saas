@@ -9,6 +9,8 @@
 - Las horas libres que ve el cliente siguen exactamente esas mismas reglas y empiezan cada 30 minutos desde la apertura (9:00, 9:30, 10:00...), así no quedan huecos sueltos en la agenda.
 - Se puede reservar hasta un año adelante.
 - Importante: un profesional sin servicios asignados ya no recibe reservas. Asígnale sus servicios.
+- Dos clientes que reservan la misma hora al mismo tiempo ya no quedan cruzados: uno la obtiene y el otro ve "Esa hora ya no está disponible".
+- Cada cita guarda el precio y la duración del momento en que se reservó; si subes un precio, los ingresos de días pasados no cambian.
 
 ### Privacidad
 

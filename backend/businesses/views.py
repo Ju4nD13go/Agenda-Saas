@@ -4,25 +4,37 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from core.tenancy import business_view
+from core.tenancy import business_view, membership_of
 from users.models import User
 
 from .models import Membership, Professional, Service
 from .serializers import BusinessSerializer, ProfessionalSerializer, ServiceSerializer
 
+ALREADY_IN_A_BUSINESS = 'Ya perteneces a un negocio.'
+
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def create_business(request):
-    if Membership.objects.filter(user=request.user).exists():
-        return Response(
-            {'error': 'Ya perteneces a un negocio.'}, status=status.HTTP_400_BAD_REQUEST
-        )
+    # A professional their owner deactivated may open their own business
+    if membership_of(request.user) is not None:
+        return Response({'error': ALREADY_IN_A_BUSINESS}, status=status.HTTP_400_BAD_REQUEST)
+    inactive = Membership.objects.filter(user=request.user).first()
     serializer = BusinessSerializer(data=request.data, context={'request': request})
-    if serializer.is_valid():
-        serializer.save()
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
-    return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    if not serializer.is_valid():
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    try:
+        with transaction.atomic():
+            if inactive is not None:
+                # Only the row seen above: never one a parallel request just created
+                Membership.objects.filter(pk=inactive.pk).delete()
+            serializer.save()
+    except IntegrityError:
+        # Two requests at once: the first one created the business
+        if membership_of(request.user) is None:
+            raise
+        return Response({'error': ALREADY_IN_A_BUSINESS}, status=status.HTTP_400_BAD_REQUEST)
+    return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
 @api_view(['GET', 'PUT'])
@@ -116,11 +128,11 @@ def add_professional(request, business):
         return Response({'error': CANNOT_ADD}, status=status.HTTP_400_BAD_REQUEST)
 
     existing = Professional.objects.filter(user=user).first()
-    if existing is not None and existing.business_id == business.pk:
+    if existing is not None and existing.business_id == business.pk and existing.is_active:
         return Response(
             {'error': 'Este profesional ya está en tu equipo'}, status=status.HTTP_400_BAD_REQUEST
         )
-    if existing is not None:
+    if existing is not None and existing.business_id != business.pk:
         return Response({'error': CANNOT_ADD}, status=status.HTTP_400_BAD_REQUEST)
     membership = Membership.objects.filter(user=user).first()
     if membership is not None and membership.business_id != business.pk:
@@ -139,6 +151,19 @@ def add_professional(request, business):
         return Response(details.errors, status=status.HTTP_400_BAD_REQUEST)
 
     services = details.validated_data.pop('services', [])
+    if existing is not None:
+        # Deactivated earlier: adding them again brings them back with their history
+        for field, value in details.validated_data.items():
+            setattr(existing, field, value)
+        existing.is_active = True
+        with transaction.atomic():
+            existing.save()
+            existing.services.set(services)
+            Membership.objects.get_or_create(
+                user=user, defaults={'business': business, 'role': Membership.STAFF}
+            )
+        serializer = ProfessionalSerializer(existing, context={'business': business})
+        return Response(serializer.data, status=status.HTTP_200_OK)
     try:
         with transaction.atomic():
             professional = Professional.objects.create(

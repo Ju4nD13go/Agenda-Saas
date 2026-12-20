@@ -482,6 +482,16 @@ def test_staff_cannot_see_or_change_a_colleague_appointment(method, data, team):
     assert laura.status == 'confirmed'
 
 
+def test_staff_can_add_notes_to_their_own_appointment(team):
+    own = team['Pedro']['appointment']
+    response = team['client'].put(
+        f'/api/appointments/panel/{own.pk}/', {'notes': 'Prefiere tijera'}, format='json'
+    )
+    assert response.status_code == 200
+    own.refresh_from_db()
+    assert (own.notes, own.status) == ('Prefiere tijera', 'confirmed')
+
+
 def test_staff_can_update_their_own_appointment(team):
     own = team['Pedro']['appointment']
     response = team['client'].put(

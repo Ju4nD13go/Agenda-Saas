@@ -11,7 +11,9 @@ def create_memberships(apps, schema_editor):
     places = {}
     for business in Business.objects.all():
         places.setdefault(business.owner_id, set()).add(business.pk)
-    for professional in Professional.objects.all():
+    # A deactivated professional has no access, so they don't hold a place in that business
+    active = Professional.objects.filter(is_active=True)
+    for professional in active:
         places.setdefault(professional.user_id, set()).add(professional.business_id)
     in_two = sorted(user for user, businesses in places.items() if len(businesses) > 1)
     if in_two:
@@ -24,7 +26,7 @@ def create_memberships(apps, schema_editor):
         Membership.objects.get_or_create(
             user_id=business.owner_id, defaults={'business': business, 'role': 'owner'}
         )
-    for professional in Professional.objects.all():
+    for professional in active:
         Membership.objects.get_or_create(
             user_id=professional.user_id,
             defaults={'business_id': professional.business_id, 'role': 'staff'},

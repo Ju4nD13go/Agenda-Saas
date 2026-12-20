@@ -21,7 +21,7 @@ const staffItems = [{ to: '/dashboard', label: 'Mi agenda', icon: Calendar, end:
 export default function DashboardLayout() {
   const navigate = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const { data: me } = useMe()
+  const { data: me, isError, refetch } = useMe()
   // Nothing until the role is known, so an owner never sees the short menu flash by
   const navItems = !me ? [] : me.role === 'owner' ? ownerItems : staffItems
 
@@ -106,9 +106,33 @@ export default function DashboardLayout() {
 
         {/* Page content */}
         <main className="flex-1 overflow-auto p-6">
-          <Outlet />
+          <AccountState me={me} isError={isError} retry={refetch} />
         </main>
       </div>
     </div>
   )
+}
+
+// What the main area shows: the page once we know who you are, or a clear message otherwise
+function AccountState({ me, isError, retry }) {
+  if (isError) {
+    return (
+      <div className="max-w-sm space-y-3" role="alert">
+        <p className="text-gray-700">No pudimos cargar tu cuenta. Revisa tu internet e inténtalo de nuevo.</p>
+        <Button onClick={() => retry()}>Intentar de nuevo</Button>
+      </div>
+    )
+  }
+  if (!me) return <p className="text-gray-500">Cargando…</p>
+  if (!me.role) {
+    return (
+      <div className="max-w-sm space-y-2">
+        <h2 className="text-lg font-semibold text-gray-900">Tu cuenta todavía no está en un negocio</h2>
+        <p className="text-gray-600">
+          Si trabajas en un negocio, pídele al dueño que te agregue con este correo: <strong>{me.email}</strong>
+        </p>
+      </div>
+    )
+  }
+  return <Outlet />
 }

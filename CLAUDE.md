@@ -100,10 +100,13 @@ npm run lint && npm run test && npm run build
 
 - `backend/.env` ya no está en ninguna rama y la clave se rotó; sigue visible en los PR #1 y #2 hasta que GitHub Support los limpie.
 - Slug de negocio duplicado da 500.
-- Los cambios de estado de una cita todavía no quedan en un registro de auditoría (regla 6).
+- Los cambios de estado de una cita todavía no quedan en un registro de auditoría (regla 6); ahora también los hacen los profesionales en sus citas.
 - El cliente final no recibe ninguna notificación.
 - Un correo de nueva cita que falla (Resend caído) queda como `failed` y no se reintenta solo.
 - Las sesiones cerradas se acumulan en la tabla de `token_blacklist`; falta la tarea diaria `flushexpiredtokens` (issue #30, semana 8).
 - Login sin límite de intentos (throttling en esta semana).
 - El frontend no tiene pruebas y tiene 5 páginas vacías.
 - Un dueño puede agregar como profesional a cualquier persona con cuenta, sin que ella acepte (invitaciones en la semana 3).
+- No hay pantalla para crear el negocio: una cuenta nueva ve "Tu cuenta todavía no está en un negocio" hasta que exista el onboarding.
+- El acceso sale de `Membership`, pero los correos aún van a `Business.owner` (en el admin ya no se puede cambiar el dueño).
+- Un profesional desactivado en un negocio no puede ser profesional en otro (`Professional.user` es único); sí puede abrir su propio negocio.

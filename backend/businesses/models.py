@@ -74,5 +74,12 @@ class Membership(models.Model):
     role = models.CharField(max_length=10, choices=ROLE_CHOICES)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['business'], condition=models.Q(role='owner'), name='one_owner_per_business'
+            )
+        ]
+
     def __str__(self):
         return f'{self.user} - {self.business} ({self.get_role_display()})'

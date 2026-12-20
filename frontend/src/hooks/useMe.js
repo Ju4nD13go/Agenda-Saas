@@ -9,8 +9,3 @@ export function useMe() {
     staleTime: 5 * 60 * 1000,
   })
 }
-
-export function useIsOwner() {
-  const { data } = useMe()
-  return data?.role === 'owner'
-}

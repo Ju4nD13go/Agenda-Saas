@@ -15,26 +15,33 @@
 - Cerrar sesión la anula de verdad en el servidor, y cambiar la contraseña cierra todas las sesiones abiertas.
 - La base de datos guarda solo el identificador de cada sesión, nunca la llave completa.
 
-## Semana 2: reservas confiables (en curso)
+## Semana 2: reservas confiables (diciembre de 2026)
+
+Las reservas ya no pueden quedar mal hechas: las reglas viven en un solo lugar y la base de datos impide citas cruzadas.
 
 ### Para los negocios
 
-- Agregar un profesional muestra un mensaje claro si no se puede (correo mal escrito, sin cuenta o en otro negocio), en vez de un error. Solo se le pueden asignar servicios activos.
-- Una fecha mal escrita en la agenda o en los reportes explica el formato correcto en vez de fallar.
 - Nadie puede reservar fuera del horario de un profesional, en un bloqueo, en el pasado, a una hora ya ocupada o con un servicio que el profesional no hace. Vale igual para la reserva del cliente y para la cita que agrega el dueño.
 - Si una hora no se puede, el mensaje dice por qué y qué hacer, por ejemplo: "Pedro atiende ese día de 9:00 a. m. a 6:00 p. m. Elige una hora en ese horario."
-- Las horas libres que ve el cliente siguen exactamente esas mismas reglas y empiezan cada 30 minutos desde la apertura (9:00, 9:30, 10:00...), así no quedan huecos sueltos en la agenda.
-- Se puede reservar hasta un año adelante.
-- Importante: un profesional sin servicios asignados ya no recibe reservas. Asígnale sus servicios.
 - Dos clientes que reservan la misma hora al mismo tiempo ya no quedan cruzados: uno la obtiene y el otro ve "Esa hora ya no está disponible".
-- Cada cita guarda el precio y la duración del momento en que se reservó; si subes un precio, los ingresos de días pasados no cambian.
+- Las horas libres empiezan cada 30 minutos desde la apertura (9:00, 9:30, 10:00...), así no quedan huecos sueltos en la agenda. Se puede reservar hasta un año adelante.
+- Cada cita guarda el precio y la duración del momento en que se reservó: si subes un precio, los ingresos de días pasados no cambian.
+- Importante: un profesional sin servicios asignados ya no recibe reservas. Asígnale sus servicios.
+- Agregar un profesional muestra un mensaje claro si no se puede (correo mal escrito, sin cuenta o en otro negocio). Solo se le pueden asignar servicios activos.
+- Una fecha mal escrita en la agenda o en los reportes explica el formato correcto en vez de fallar.
 
 ### Privacidad
 
-- Un negocio no puede asignar a sus profesionales servicios de otro negocio.
-- Hay pruebas que intentan leer, cambiar o borrar datos de otro negocio desde cada pantalla del panel; todas deben fallar.
 - La página pública del negocio ya no muestra el correo de los profesionales ni servicios inactivos.
 - Para el cliente, un bloqueo del profesional (almuerzo, cita médica) se ve igual que una hora ocupada.
+- Un negocio no puede asignar a sus profesionales servicios de otro negocio.
+
+### Para desarrollo
+
+- `appointments/services/availability.py`: `validate_booking`, `free_slots` y `book` (transacción con bloqueo del profesional).
+- Restricción de exclusión `no_overlapping_active_appointments` en PostgreSQL (requiere `btree_gist`).
+- Suite de aislamiento entre negocios para todos los endpoints; la CI falla si la cobertura de `appointments` baja del 80 % (hoy 88 %). 192 pruebas.
+- La migración `businesses.0005` borra asignaciones de servicios entre negocios y no se puede deshacer.
 
 ## Semana 1: seguridad y entorno (diciembre de 2026)
 

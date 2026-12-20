@@ -60,3 +60,26 @@ class Professional(models.Model):
 
     def __str__(self):
         return f'{self.user.get_full_name()} - {self.business.name}'
+
+
+class Membership(models.Model):
+    """Who can enter a business's panel. In the beta a person belongs to one business."""
+
+    OWNER = 'owner'
+    STAFF = 'staff'
+    ROLE_CHOICES = [(OWNER, 'Dueño'), (STAFF, 'Profesional')]
+
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='membership')
+    business = models.ForeignKey(Business, on_delete=models.CASCADE, related_name='memberships')
+    role = models.CharField(max_length=10, choices=ROLE_CHOICES)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['business'], condition=models.Q(role='owner'), name='one_owner_per_business'
+            )
+        ]
+
+    def __str__(self):
+        return f'{self.user} - {self.business} ({self.get_role_display()})'

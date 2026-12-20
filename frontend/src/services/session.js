@@ -77,6 +77,8 @@ export async function startSession() {
 
 export async function logIn(credentials) {
   const { data } = await auth.post('/token/', credentials)
+  // Whoever used this device before must not leave their account details behind
+  queryClient.removeQueries({ queryKey: ['me'] })
   useAuthStore.getState().setSession(data.access)
 }
 

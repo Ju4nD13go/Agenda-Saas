@@ -3,10 +3,11 @@ import { Calendar, Scissors, Users, BarChart2, Settings, LogOut, Menu, X } from 
 import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { logOut } from '../../services/session'
+import { useMe } from '../../hooks/useMe'
 import { Button } from '../ui/button'
 import { Separator } from '../ui/separator'
 
-const navItems = [
+const ownerItems = [
   { to: '/dashboard', label: 'Agenda', icon: Calendar, end: true },
   { to: '/dashboard/services', label: 'Servicios', icon: Scissors },
   { to: '/dashboard/professionals', label: 'Profesionales', icon: Users },
@@ -14,9 +15,15 @@ const navItems = [
   { to: '/dashboard/settings', label: 'Configuración', icon: Settings },
 ]
 
+// A professional only manages their own agenda
+const staffItems = [{ to: '/dashboard', label: 'Mi agenda', icon: Calendar, end: true }]
+
 export default function DashboardLayout() {
   const navigate = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const { data: me, isError, refetch } = useMe()
+  // Nothing until the role is known, so an owner never sees the short menu flash by
+  const navItems = !me ? [] : me.role === 'owner' ? ownerItems : staffItems
 
   const handleLogout = async () => {
     try {
@@ -38,7 +45,7 @@ export default function DashboardLayout() {
       `}>
         <div className="p-6">
           <h1 className="text-xl font-semibold text-gray-900">Agenda SaaS</h1>
-          <p className="text-sm text-gray-500 mt-1">Panel de gestión</p>
+          <p className="text-sm text-gray-500 mt-1">{me?.business_name ?? 'Panel de gestión'}</p>
         </div>
         <Separator />
         <nav className="flex-1 p-4 space-y-1">
@@ -89,6 +96,7 @@ export default function DashboardLayout() {
           <Button
             variant="ghost"
             size="icon"
+            aria-label={sidebarOpen ? 'Cerrar menú' : 'Abrir menú'}
             onClick={() => setSidebarOpen(!sidebarOpen)}
           >
             {sidebarOpen ? <X size={20} /> : <Menu size={20} />}
@@ -98,9 +106,33 @@ export default function DashboardLayout() {
 
         {/* Page content */}
         <main className="flex-1 overflow-auto p-6">
-          <Outlet />
+          <AccountState me={me} isError={isError} retry={refetch} />
         </main>
       </div>
     </div>
   )
+}
+
+// What the main area shows: the page once we know who you are, or a clear message otherwise
+function AccountState({ me, isError, retry }) {
+  if (isError) {
+    return (
+      <div className="max-w-sm space-y-3" role="alert">
+        <p className="text-gray-700">No pudimos cargar tu cuenta. Revisa tu internet e inténtalo de nuevo.</p>
+        <Button onClick={() => retry()}>Intentar de nuevo</Button>
+      </div>
+    )
+  }
+  if (!me) return <p className="text-gray-500">Cargando…</p>
+  if (!me.role) {
+    return (
+      <div className="max-w-sm space-y-2">
+        <h2 className="text-lg font-semibold text-gray-900">Tu cuenta todavía no está en un negocio</h2>
+        <p className="text-gray-600">
+          Si trabajas en un negocio, pídele al dueño que te agregue con este correo: <strong>{me.email}</strong>
+        </p>
+      </div>
+    )
+  }
+  return <Outlet />
 }

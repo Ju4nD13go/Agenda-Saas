@@ -5,7 +5,7 @@ import datetime as dt
 import factory
 
 from appointments.models import Schedule
-from businesses.models import Business, Professional, Service
+from businesses.models import Business, Membership, Professional, Service
 from users.models import User
 
 
@@ -22,11 +22,19 @@ class UserFactory(factory.django.DjangoModelFactory):
 class BusinessFactory(factory.django.DjangoModelFactory):
     class Meta:
         model = Business
+        skip_postgeneration_save = True  # the hooks save what they create
 
     owner = factory.SubFactory(UserFactory)
     name = factory.Sequence(lambda n: f'Barbería {n}')
     slug = factory.Sequence(lambda n: f'barberia-{n}')
     timezone = 'America/Bogota'
+
+    @factory.post_generation
+    def owner_membership(business, create, extracted, **kwargs):
+        if create:
+            Membership.objects.get_or_create(
+                user=business.owner, defaults={'business': business, 'role': Membership.OWNER}
+            )
 
 
 class ServiceFactory(factory.django.DjangoModelFactory):
@@ -42,9 +50,19 @@ class ServiceFactory(factory.django.DjangoModelFactory):
 class ProfessionalFactory(factory.django.DjangoModelFactory):
     class Meta:
         model = Professional
+        skip_postgeneration_save = True  # the hooks save what they create
 
     business = factory.SubFactory(BusinessFactory)
     user = factory.SubFactory(UserFactory)
+
+    @factory.post_generation
+    def staff_membership(professional, create, extracted, **kwargs):
+        """Staff of the business, unless the person already belongs somewhere (e.g. the owner)."""
+        if create:
+            Membership.objects.get_or_create(
+                user=professional.user,
+                defaults={'business': professional.business, 'role': Membership.STAFF},
+            )
 
 
 class ScheduleFactory(factory.django.DjangoModelFactory):

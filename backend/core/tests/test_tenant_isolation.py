@@ -1,4 +1,5 @@
-"""The owner of one business can never see or change another business's data (rule 1).
+"""The owner of one business can never see or change another business's data (rule 1), and a
+professional (staff) sees only their own agenda inside their business.
 
 Every API endpoint must be listed in ISOLATION_CHECKED or NOT_TENANT_DATA below, so a new
 endpoint without an isolation test makes this suite fail.
@@ -43,6 +44,7 @@ ISOLATION_CHECKED = {
     'available_slots',
     'public_business',
     'create_appointment',
+    'users_me',
 }
 NOT_TENANT_DATA = {
     'create_business',  # creates the caller's own business
@@ -357,10 +359,10 @@ def test_own_professional_with_the_other_business_service(flow, intruder, victim
     ],
 )
 def test_user_without_a_business_sees_nothing(url, victim):
-    """For example the other business's professional, who has an account but owns nothing."""
-    staff = APIClient()
-    staff.force_authenticate(victim['professional'].user)
-    response = staff.get(url.format(**{k: getattr(v, 'pk', v) for k, v in victim.items()}))
+    """Someone with an account who belongs to no business."""
+    stranger = APIClient()
+    stranger.force_authenticate(UserFactory())
+    response = stranger.get(url.format(**{k: getattr(v, 'pk', v) for k, v in victim.items()}))
     assert response.status_code == 404
     no_trace(response, victim)
 
@@ -415,3 +417,221 @@ def test_public_page_shows_only_its_own_business(intruder, victim):
     response = APIClient().get(f'/api/appointments/public/{intruder.business.slug}/')
     assert response.status_code == 200
     no_trace(response, victim)
+
+
+# --- Professionals (staff): only their own agenda ------------------------------------------
+
+
+@pytest.fixture
+def team():
+    """A business where Pedro (staff, logged in) and Laura each have an appointment."""
+    business = BusinessFactory(name='Barbería Equipo')
+    service = ServiceFactory(business=business)
+    day = timezone.localdate() + dt.timedelta(days=7)
+    people = {}
+    for hour, name in ((9, 'Pedro'), (10, 'Laura')):
+        professional = ProfessionalFactory(
+            business=business,
+            user=UserFactory(first_name=name, email=f'{name.lower()}@example.com'),
+        )
+        professional.services.add(service)
+        schedule = ScheduleFactory(
+            professional=professional,
+            day_of_week=day.weekday(),
+            start_time=dt.time(8),
+            end_time=dt.time(18),
+        )
+        start = dt.datetime.combine(day, dt.time(hour), tzinfo=BOGOTA)
+        appointment = Appointment.objects.create(
+            business=business,
+            professional=professional,
+            service=service,
+            client_name=f'Cliente de {name}',
+            client_phone=f'300000000{hour % 10}',
+            start_datetime=start,
+            end_datetime=start + dt.timedelta(hours=1),
+            status='confirmed',
+        )
+        people[name] = {
+            'professional': professional,
+            'schedule': schedule,
+            'appointment': appointment,
+        }
+    client = APIClient()
+    client.force_authenticate(people['Pedro']['professional'].user)
+    return {'client': client, 'business': business, 'service': service, 'day': day, **people}
+
+
+def test_staff_agenda_lists_only_their_appointments(team):
+    response = team['client'].get('/api/appointments/panel/')
+    assert response.status_code == 200
+    assert [a['id'] for a in response.data] == [team['Pedro']['appointment'].pk]
+    assert 'Cliente de Laura' not in response.content.decode()
+
+
+@pytest.mark.parametrize(
+    ('method', 'data'), [('get', None), ('put', {'status': 'cancelled', 'notes': 'x'})]
+)
+def test_staff_cannot_see_or_change_a_colleague_appointment(method, data, team):
+    laura = team['Laura']['appointment']
+    response = getattr(team['client'], method)(
+        f'/api/appointments/panel/{laura.pk}/', data, format='json'
+    )
+    assert response.status_code == 404
+    laura.refresh_from_db()
+    assert laura.status == 'confirmed'
+
+
+def test_staff_can_add_notes_to_their_own_appointment(team):
+    own = team['Pedro']['appointment']
+    response = team['client'].put(
+        f'/api/appointments/panel/{own.pk}/', {'notes': 'Prefiere tijera'}, format='json'
+    )
+    assert response.status_code == 200
+    own.refresh_from_db()
+    assert (own.notes, own.status) == ('Prefiere tijera', 'confirmed')
+
+
+def test_staff_can_update_their_own_appointment(team):
+    own = team['Pedro']['appointment']
+    response = team['client'].put(
+        f'/api/appointments/panel/{own.pk}/', {'status': 'completed'}, format='json'
+    )
+    assert response.status_code == 200
+    own.refresh_from_db()
+    assert own.status == 'completed'
+
+
+@pytest.mark.parametrize(
+    ('method', 'url', 'data'),
+    [
+        ('get', '/api/appointments/reports/', None),
+        ('get', '/api/businesses/me/professionals/', None),
+        ('post', '/api/businesses/me/professionals/', {'email': 'nuevo@example.com'}),
+        ('put', '/api/businesses/me/professionals/{Pedro}/', {'bio': 'x'}),
+        ('put', '/api/businesses/me/', {'name': 'Otro nombre'}),
+        ('post', '/api/businesses/me/services/', {'name': 'X', 'duration_minutes': 30, 'price': 1}),
+        ('put', '/api/businesses/me/services/{service}/', {'price': '1.00'}),
+        ('delete', '/api/businesses/me/services/{service}/', None),
+        (
+            'post',
+            '/api/appointments/professionals/{Pedro}/schedules/',
+            {'day_of_week': 6, 'start_time': '08:00', 'end_time': '09:00'},
+        ),
+        (
+            'put',
+            '/api/appointments/professionals/{Pedro}/schedules/{schedule}/',
+            {'end_time': '23:00'},
+        ),
+        ('delete', '/api/appointments/professionals/{Pedro}/schedules/{schedule}/', None),
+    ],
+)
+def test_staff_cannot_do_owner_tasks(method, url, data, team):
+    ids = {
+        'Pedro': team['Pedro']['professional'].pk,
+        'schedule': team['Pedro']['schedule'].pk,
+        'service': team['service'].pk,
+    }
+    response = getattr(team['client'], method)(url.format(**ids), data, format='json')
+    assert response.status_code == 403
+    assert response.data == {'error': 'Solo el dueño del negocio puede hacer esto.'}
+    team['business'].refresh_from_db()
+    assert team['business'].name == 'Barbería Equipo'
+    assert Schedule.objects.count() == 2
+
+
+@pytest.mark.parametrize(
+    'url',
+    [
+        '/api/businesses/me/',
+        '/api/businesses/me/services/',
+        '/api/appointments/professionals/{Pedro}/schedules/',
+        '/api/appointments/professionals/{Pedro}/time-blocks/',
+    ],
+)
+def test_staff_can_read_what_their_agenda_needs(url, team):
+    response = team['client'].get(url.format(Pedro=team['Pedro']['professional'].pk))
+    assert response.status_code == 200
+
+
+@pytest.mark.parametrize('kind', ['schedules', 'time-blocks'])
+def test_staff_cannot_read_a_colleague_schedule(kind, team):
+    laura = team['Laura']['professional'].pk
+    response = team['client'].get(f'/api/appointments/professionals/{laura}/{kind}/')
+    assert response.status_code == 404
+
+
+def test_staff_blocks_time_only_in_their_own_agenda(team):
+    block = {'start_datetime': '2030-01-01T10:00:00Z', 'end_datetime': '2030-01-01T11:00:00Z'}
+    own = team['Pedro']['professional'].pk
+    laura = team['Laura']['professional'].pk
+    url = '/api/appointments/professionals/{}/time-blocks/'
+
+    assert team['client'].post(url.format(laura), block, format='json').status_code == 404
+    assert team['client'].post(url.format(own), block, format='json').status_code == 201
+    assert TimeBlock.objects.get().professional_id == own
+
+
+@pytest.mark.parametrize(('who', 'expected'), [('Pedro', 201), ('Laura', 404)])
+def test_staff_adds_appointments_only_for_themselves(who, expected, team):
+    start = dt.datetime.combine(team['day'], dt.time(14), tzinfo=BOGOTA)
+    response = team['client'].post(
+        '/api/appointments/panel/manual/',
+        {
+            'professional_id': team[who]['professional'].pk,
+            'service_id': team['service'].pk,
+            'start_datetime': start.isoformat(),
+            'client_name': 'Carlos Ruiz',
+            'client_phone': '3001234567',
+        },
+        format='json',
+    )
+    assert response.status_code == expected
+    assert Appointment.objects.count() == (3 if expected == 201 else 2)
+
+
+def test_deactivated_staff_loses_access(team):
+    pedro = team['Pedro']['professional']
+    pedro.is_active = False
+    pedro.save()
+    assert team['client'].get('/api/appointments/panel/').status_code == 404
+
+
+def test_staff_never_sees_another_business(team, victim):
+    for url in ('/api/businesses/me/', '/api/businesses/me/services/', '/api/appointments/panel/'):
+        response = team['client'].get(url)
+        assert response.status_code == 200
+        no_trace(response, victim)
+    other = victim['appointment'].pk
+    assert team['client'].get(f'/api/appointments/panel/{other}/').status_code == 404
+
+
+# --- Who am I -------------------------------------------------------------------------------
+
+
+def test_me_tells_the_owner_role(intruder, victim):
+    response = intruder.get('/api/users/me/')
+    assert response.status_code == 200
+    assert response.data['role'] == 'owner'
+    assert response.data['business_name'] == 'Mi Barbería'
+    no_trace(response, victim)
+
+
+def test_me_tells_staff_their_professional(team):
+    response = team['client'].get('/api/users/me/')
+    assert response.data['role'] == 'staff'
+    assert response.data['professional_id'] == team['Pedro']['professional'].pk
+    assert 'laura' not in response.content.decode().lower()
+
+
+def test_me_without_a_business():
+    client = APIClient()
+    client.force_authenticate(UserFactory())
+    response = client.get('/api/users/me/')
+    assert response.status_code == 200
+    assert response.data['role'] is None
+    assert response.data['business_name'] is None
+
+
+def test_me_requires_a_session():
+    assert APIClient().get('/api/users/me/').status_code == 401

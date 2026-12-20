@@ -1,12 +1,13 @@
 import datetime as dt
-from unittest import mock
 from zoneinfo import ZoneInfo
 
 import pytest
+from django.core import mail
 from django.utils import timezone
 
 from appointments.models import Appointment
 from core.factories import BusinessFactory, ProfessionalFactory, ScheduleFactory, ServiceFactory
+from notifications.models import Notification
 from notifications.services import send_confirmation, send_reminder
 
 pytestmark = pytest.mark.django_db
@@ -31,9 +32,11 @@ def make_appointment(tz_name='America/Bogota', hour=15, **overrides):
 
 
 def sent_mail(send, appointment):
-    with mock.patch('notifications.services.Mail') as mail:
-        assert send(appointment)
-    return mail.call_args.kwargs
+    assert send(appointment)
+    message = mail.outbox[-1]
+    html, mimetype = message.alternatives[0]
+    assert mimetype == 'text/html'
+    return {'html_content': html, 'subject': message.subject, 'text': message.body}
 
 
 @SENDERS
@@ -85,25 +88,55 @@ def test_midnight_and_noon(hour, expected):
     assert expected in sent_mail(send_confirmation, make_appointment(hour=hour))['html_content']
 
 
-def test_owner_is_notified_even_if_the_name_is_not_text(api_client, no_real_emails):
-    """The booking view swallows email errors, so a crash here would go unnoticed."""
+def test_owner_is_notified_even_if_the_name_is_not_text(
+    api_client, mailoutbox, django_capture_on_commit_callbacks
+):
+    """Email problems never surface to the visitor, so a crash here would go unnoticed."""
     professional = ProfessionalFactory()
     service = ServiceFactory(business=professional.business)
     professional.services.add(service)
     tomorrow = timezone.localdate() + dt.timedelta(days=1)
     ScheduleFactory(professional=professional, day_of_week=tomorrow.weekday())
 
-    response = api_client.post(
-        f'/api/appointments/public/{professional.business.slug}/book/',
-        {
-            'professional_id': professional.pk,
-            'service_id': service.pk,
-            'start_datetime': f'{tomorrow.isoformat()}T10:00:00',
-            'client_name': 123,
-            'client_phone': 3001234567,
-        },
-        format='json',
-    )
+    with django_capture_on_commit_callbacks(execute=True):
+        response = api_client.post(
+            f'/api/appointments/public/{professional.business.slug}/book/',
+            {
+                'professional_id': professional.pk,
+                'service_id': service.pk,
+                'start_datetime': f'{tomorrow.isoformat()}T10:00:00',
+                'client_name': 123,
+                'client_phone': 3001234567,
+            },
+            format='json',
+        )
 
     assert response.status_code == 201
-    assert no_real_emails.return_value.send.call_count == 1
+    assert len(mailoutbox) == 1
+    assert mailoutbox[0].to == [professional.business.owner.email]
+
+
+def test_email_has_a_plain_text_version():
+    """Some email apps only show text: the details must be readable there too."""
+    text = sent_mail(send_confirmation, make_appointment())['text']
+    assert 'Carlos Ruiz' in text
+    assert '<' not in text
+
+
+def test_failed_email_is_recorded_and_does_not_raise(monkeypatch):
+    def broken_send(self, *args, **kwargs):
+        raise ConnectionError('Resend no responde')
+
+    monkeypatch.setattr('django.core.mail.EmailMultiAlternatives.send', broken_send)
+    assert send_confirmation(make_appointment()) is False
+    notification = Notification.objects.get()
+    assert notification.status == 'failed'
+    assert notification.error_message == 'ConnectionError'  # no raw SMTP text: it can hold emails
+
+
+@SENDERS
+def test_plain_text_version_reads_line_by_line(send):
+    text = sent_mail(send, make_appointment())['text']
+    assert 'Cliente: Carlos Ruiz\n' in text
+    assert 'Teléfono: 3001234567\n' in text
+    assert 'Hora: 3:00 p. m.' in text

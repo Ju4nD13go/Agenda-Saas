@@ -15,6 +15,12 @@
 - Cerrar sesión la anula de verdad en el servidor, y cambiar la contraseña cierra todas las sesiones abiertas.
 - La base de datos guarda solo el identificador de cada sesión, nunca la llave completa.
 
+### Para desarrollo
+
+- Correos con el sistema de Django: en la consola durante el desarrollo y por Resend (SMTP) en producción. Sale SendGrid.
+- Tareas en segundo plano con Django 6 guardadas en PostgreSQL (`manage.py db_worker`). Salen Celery y Redis.
+- Recordatorios con `manage.py send_reminders`, para correr con cron.
+
 ## Semana 2: reservas confiables (diciembre de 2026)
 
 Las reservas ya no pueden quedar mal hechas: las reglas viven en un solo lugar y la base de datos impide citas cruzadas.

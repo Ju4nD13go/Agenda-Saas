@@ -1,5 +1,3 @@
-from unittest import mock
-
 import pytest
 from rest_framework.test import APIClient
 
@@ -10,8 +8,6 @@ def api_client():
 
 
 @pytest.fixture(autouse=True)
-def no_real_emails(monkeypatch):
-    """Tests must never hit SendGrid, even if a real API key is in the local .env."""
-    monkeypatch.setenv('SENDGRID_API_KEY', 'test-only')
-    with mock.patch('notifications.services.SendGridAPIClient') as client:
-        yield client
+def tasks_run_right_away(settings):
+    """Tests run background tasks immediately; emails go to mail.outbox (pytest-django)."""
+    settings.TASKS = {'default': {'BACKEND': 'django.tasks.backends.immediate.ImmediateBackend'}}

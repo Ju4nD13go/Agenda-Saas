@@ -39,6 +39,7 @@ docker compose up -d                       # PostgreSQL local
 cd backend && uv sync                      # dependencias
 uv run python manage.py migrate
 uv run python manage.py runserver          # http://localhost:8000
+uv run python manage.py db_worker          # tareas en segundo plano (correos)
 uv run pytest                              # pruebas backend
 uv run ruff check . && uv run ruff format .
 cd frontend && npm install && npm run dev  # http://localhost:5173
@@ -98,10 +99,10 @@ npm run lint && npm run test && npm run build
 ## Deuda conocida (diciembre 2026)
 
 - `backend/.env` ya no está en ninguna rama y la clave se rotó; sigue visible en los PR #1 y #2 hasta que GitHub Support los limpie.
-- Notificaciones siguen en Celery + Redis + SendGrid (migrar a tareas de Django 6 + Resend en la semana 3).
 - Slug de negocio duplicado da 500; `Business.objects.get(owner=...)` falla con dos negocios.
 - Los cambios de estado de una cita todavía no quedan en un registro de auditoría (regla 6).
 - El cliente final no recibe ninguna notificación.
+- Un correo de nueva cita que falla (Resend caído) queda como `failed` y no se reintenta solo.
 - Las sesiones cerradas se acumulan en la tabla de `token_blacklist`; falta la tarea diaria `flushexpiredtokens` (issue #30, semana 8).
 - Login sin límite de intentos (throttling en esta semana).
 - El frontend no tiene pruebas y tiene 5 páginas vacías.

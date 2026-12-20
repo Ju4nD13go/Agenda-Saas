@@ -4,15 +4,20 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from core.tenancy import business_view
 from users.models import User
 
-from .models import Business, Professional, Service
+from .models import Membership, Professional, Service
 from .serializers import BusinessSerializer, ProfessionalSerializer, ServiceSerializer
 
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def create_business(request):
+    if Membership.objects.filter(user=request.user).exists():
+        return Response(
+            {'error': 'Ya perteneces a un negocio.'}, status=status.HTTP_400_BAD_REQUEST
+        )
     serializer = BusinessSerializer(data=request.data, context={'request': request})
     if serializer.is_valid():
         serializer.save()
@@ -22,13 +27,9 @@ def create_business(request):
 
 @api_view(['GET', 'PUT'])
 @permission_classes([IsAuthenticated])
+@business_view(staff_can=('GET',))
 def my_business(request):
-    try:
-        business = Business.objects.get(owner=request.user)
-    except Business.DoesNotExist:
-        return Response(
-            {'error': 'No tienes un negocio registrado'}, status=status.HTTP_404_NOT_FOUND
-        )
+    business = request.business
 
     if request.method == 'GET':
         serializer = BusinessSerializer(business)
@@ -44,13 +45,9 @@ def my_business(request):
 
 @api_view(['GET', 'POST'])
 @permission_classes([IsAuthenticated])
+@business_view(staff_can=('GET',))
 def services(request):
-    try:
-        business = Business.objects.get(owner=request.user)
-    except Business.DoesNotExist:
-        return Response(
-            {'error': 'No tienes un negocio registrado'}, status=status.HTTP_404_NOT_FOUND
-        )
+    business = request.business
 
     if request.method == 'GET':
         all_services = business.services.all()
@@ -67,11 +64,11 @@ def services(request):
 
 @api_view(['PUT', 'DELETE'])
 @permission_classes([IsAuthenticated])
+@business_view()
 def service_detail(request, pk):
     try:
-        business = Business.objects.get(owner=request.user)
-        service = business.services.get(pk=pk)
-    except (Business.DoesNotExist, Service.DoesNotExist):
+        service = request.business.services.get(pk=pk)
+    except Service.DoesNotExist:
         return Response({'error': 'No encontrado'}, status=status.HTTP_404_NOT_FOUND)
 
     if request.method == 'PUT':
@@ -89,13 +86,9 @@ def service_detail(request, pk):
 
 @api_view(['GET', 'POST'])
 @permission_classes([IsAuthenticated])
+@business_view()
 def professionals(request):
-    try:
-        business = Business.objects.get(owner=request.user)
-    except Business.DoesNotExist:
-        return Response(
-            {'error': 'No tienes un negocio registrado'}, status=status.HTTP_404_NOT_FOUND
-        )
+    business = request.business
 
     if request.method == 'GET':
         all_professionals = business.professionals.filter(is_active=True)
@@ -129,6 +122,9 @@ def add_professional(request, business):
         )
     if existing is not None:
         return Response({'error': CANNOT_ADD}, status=status.HTTP_400_BAD_REQUEST)
+    membership = Membership.objects.filter(user=user).first()
+    if membership is not None and membership.business_id != business.pk:
+        return Response({'error': CANNOT_ADD}, status=status.HTTP_400_BAD_REQUEST)
 
     details = ProfessionalSerializer(
         data={
@@ -149,6 +145,8 @@ def add_professional(request, business):
                 business=business, user=user, **details.validated_data
             )
             professional.services.set(services)
+            if membership is None:
+                Membership.objects.create(user=user, business=business, role=Membership.STAFF)
     except IntegrityError:
         # Another business added the same person at the same moment
         return Response({'error': CANNOT_ADD}, status=status.HTTP_400_BAD_REQUEST)
@@ -159,11 +157,12 @@ def add_professional(request, business):
 
 @api_view(['PUT', 'DELETE'])
 @permission_classes([IsAuthenticated])
+@business_view()
 def professional_detail(request, pk):
+    business = request.business
     try:
-        business = Business.objects.get(owner=request.user)
         professional = business.professionals.get(pk=pk)
-    except (Business.DoesNotExist, Professional.DoesNotExist):
+    except Professional.DoesNotExist:
         return Response({'error': 'No encontrado'}, status=status.HTTP_404_NOT_FOUND)
 
     if request.method == 'PUT':

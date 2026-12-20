@@ -1,7 +1,8 @@
+from django.db import transaction
 from django.utils.text import slugify
 from rest_framework import serializers
 
-from .models import Business, Professional, Service
+from .models import Business, Membership, Professional, Service
 
 
 class BusinessSerializer(serializers.ModelSerializer):
@@ -24,9 +25,13 @@ class BusinessSerializer(serializers.ModelSerializer):
         read_only_fields = ('slug', 'created_at', 'updated_at')
 
     def create(self, validated_data):
+        owner = self.context['request'].user
         validated_data['slug'] = slugify(validated_data['name'])
-        validated_data['owner'] = self.context['request'].user
-        return super().create(validated_data)
+        validated_data['owner'] = owner
+        with transaction.atomic():
+            business = super().create(validated_data)
+            Membership.objects.create(user=owner, business=business, role=Membership.OWNER)
+        return business
 
 
 class ServiceSerializer(serializers.ModelSerializer):

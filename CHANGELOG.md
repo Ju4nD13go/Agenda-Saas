@@ -8,18 +8,25 @@
 - Si se cae el internet al abrir la app, se muestra "No pudimos conectarnos" con un botón para intentar de nuevo, en vez de sacar a la persona.
 - Cerrar sesión la cierra en todas las pestañas y borra lo que se veía en pantalla. Sin internet, avisa en vez de fingir que la cerró.
 - Al actualizar, todos deben iniciar sesión una vez.
+- Cada profesional del equipo puede entrar con su propia cuenta y ve solo "Mi agenda": sus citas, su horario y sus bloqueos. Puede marcar sus citas como atendidas o agregar una cita para sí mismo.
+- Servicios, Profesionales, Reportes y Configuración quedan solo para el dueño.
+- El panel muestra el nombre del negocio debajo del título.
+- Si ya tienes un negocio e intentas crear otro, ves un mensaje claro en vez de un error.
 
 ### Seguridad
 
 - La sesión ya no se guarda donde el código de la página la pueda leer: la llave corta (15 minutos) vive en memoria y la larga en una cookie protegida.
 - Cerrar sesión la anula de verdad en el servidor, y cambiar la contraseña cierra todas las sesiones abiertas.
 - La base de datos guarda solo el identificador de cada sesión, nunca la llave completa.
+- Un profesional no puede ver ni cambiar las citas de sus compañeros ni los datos de otro negocio. Si el dueño lo desactiva, pierde el acceso al panel.
 
 ### Para desarrollo
 
 - Correos con el sistema de Django: en la consola durante el desarrollo y por Resend (SMTP) en producción. Sale SendGrid.
 - Tareas en segundo plano con Django 6 guardadas en PostgreSQL (`manage.py db_worker`). Salen Celery y Redis.
 - Recordatorios con `manage.py send_reminders`, para correr con cron.
+- Modelo `Membership` (dueño o profesional) y una sola capa `core/tenancy.py` que decide el negocio de cada petición del panel. Nuevo `GET /api/users/me/`.
+- Si una persona pertenece a dos negocios, la migración se detiene y dice qué cuentas revisar.
 
 ## Semana 2: reservas confiables (diciembre de 2026)
 

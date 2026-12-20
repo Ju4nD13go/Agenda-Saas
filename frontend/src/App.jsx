@@ -21,6 +21,7 @@ import SettingsPage from './pages/dashboard/SettingsPage'
 
 // Public
 import BookingPage from './pages/public/BookingPage'
+import { useMe } from './hooks/useMe'
 
 
 function SessionGate({ children }) {
@@ -53,6 +54,13 @@ function PrivateRoute({ children }) {
   return <SessionGate>{status === 'in' ? children : <Navigate to="/login" />}</SessionGate>
 }
 
+// Pages only the owner uses; a professional who opens one goes back to their agenda
+function OwnerRoute({ children }) {
+  const { data: me, isLoading } = useMe()
+  if (isLoading) return null
+  return me?.role === 'owner' ? children : <Navigate to="/dashboard" replace />
+}
+
 function PublicRoute({ children }) {
   const status = useAuthStore((state) => state.status)
   return <SessionGate>{status === 'in' ? <Navigate to="/dashboard" /> : children}</SessionGate>
@@ -72,10 +80,10 @@ export default function App() {
           {/* Rutas privadas */}
           <Route path="/dashboard" element={<PrivateRoute><DashboardLayout /></PrivateRoute>}>
             <Route index element={<AgendaPage />} />
-            <Route path="services" element={<ServicesPage />} />
-            <Route path="professionals" element={<ProfessionalsPage />} />
-            <Route path="reports" element={<ReportsPage />} />
-            <Route path="settings" element={<SettingsPage />} />
+            <Route path="services" element={<OwnerRoute><ServicesPage /></OwnerRoute>} />
+            <Route path="professionals" element={<OwnerRoute><ProfessionalsPage /></OwnerRoute>} />
+            <Route path="reports" element={<OwnerRoute><ReportsPage /></OwnerRoute>} />
+            <Route path="settings" element={<OwnerRoute><SettingsPage /></OwnerRoute>} />
           </Route>
 
           {/* Redireccion raiz */}

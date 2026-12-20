@@ -10,6 +10,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
 from businesses.models import Business, Professional, Service
+from core.tenancy import agenda_of, business_view, professionals_of
 from notifications.tasks import send_booking_confirmation
 
 from .models import Appointment, Schedule
@@ -53,11 +54,11 @@ def parse_business_datetime(value, tz):
 
 @api_view(['GET', 'POST'])
 @permission_classes([IsAuthenticated])
+@business_view(staff_can=('GET',))
 def schedules(request, professional_id):
     try:
-        business = Business.objects.get(owner=request.user)
-        professional = business.professionals.get(pk=professional_id)
-    except (Business.DoesNotExist, Professional.DoesNotExist):
+        professional = professionals_of(request).get(pk=professional_id)
+    except Professional.DoesNotExist:
         return Response({'error': 'No encontrado'}, status=status.HTTP_404_NOT_FOUND)
 
     if request.method == 'GET':
@@ -75,12 +76,12 @@ def schedules(request, professional_id):
 
 @api_view(['PUT', 'DELETE'])
 @permission_classes([IsAuthenticated])
+@business_view()
 def schedule_detail(request, professional_id, pk):
     try:
-        business = Business.objects.get(owner=request.user)
-        professional = business.professionals.get(pk=professional_id)
+        professional = professionals_of(request).get(pk=professional_id)
         schedule = professional.schedules.get(pk=pk)
-    except (Business.DoesNotExist, Professional.DoesNotExist, Schedule.DoesNotExist):
+    except (Professional.DoesNotExist, Schedule.DoesNotExist):
         return Response({'error': 'No encontrado'}, status=status.HTTP_404_NOT_FOUND)
 
     if request.method == 'PUT':
@@ -97,11 +98,11 @@ def schedule_detail(request, professional_id, pk):
 
 @api_view(['GET', 'POST'])
 @permission_classes([IsAuthenticated])
+@business_view(staff_can=('GET', 'POST'))
 def time_blocks(request, professional_id):
     try:
-        business = Business.objects.get(owner=request.user)
-        professional = business.professionals.get(pk=professional_id)
-    except (Business.DoesNotExist, Professional.DoesNotExist):
+        professional = professionals_of(request).get(pk=professional_id)
+    except Professional.DoesNotExist:
         return Response({'error': 'No encontrado'}, status=status.HTTP_404_NOT_FOUND)
 
     if request.method == 'GET':
@@ -245,18 +246,13 @@ def create_appointment(request, business_slug):
 
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
+@business_view(staff_can=('GET',))
 def appointment_list(request):
-    try:
-        business = Business.objects.get(owner=request.user)
-    except Business.DoesNotExist:
-        return Response(
-            {'error': 'No tienes un negocio registrado'}, status=status.HTTP_404_NOT_FOUND
-        )
 
     date_str = request.query_params.get('date')
     status_filter = request.query_params.get('status')
 
-    appointments = business.appointments.all().order_by('start_datetime')
+    appointments = agenda_of(request).order_by('start_datetime')
 
     if date_str:
         if not is_date(date_str):
@@ -272,11 +268,11 @@ def appointment_list(request):
 
 @api_view(['GET', 'PUT'])
 @permission_classes([IsAuthenticated])
+@business_view(staff_can=('GET', 'PUT'))
 def appointment_detail(request, pk):
     try:
-        business = Business.objects.get(owner=request.user)
-        appointment = business.appointments.get(pk=pk)
-    except (Business.DoesNotExist, Appointment.DoesNotExist):
+        appointment = agenda_of(request).get(pk=pk)
+    except Appointment.DoesNotExist:
         return Response({'error': 'No encontrado'}, status=status.HTTP_404_NOT_FOUND)
 
     if request.method == 'GET':
@@ -313,13 +309,9 @@ def appointment_detail(request, pk):
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
+@business_view(staff_can=('POST',))
 def manual_appointment(request):
-    try:
-        business = Business.objects.get(owner=request.user)
-    except Business.DoesNotExist:
-        return Response(
-            {'error': 'No tienes un negocio registrado'}, status=status.HTTP_404_NOT_FOUND
-        )
+    business = request.business
 
     professional_id = request.data.get('professional_id')
     service_id = request.data.get('service_id')
@@ -331,7 +323,7 @@ def manual_appointment(request):
         return Response({'error': 'Faltan campos obligatorios'}, status=status.HTTP_400_BAD_REQUEST)
 
     try:
-        professional = business.professionals.get(pk=professional_id, is_active=True)
+        professional = professionals_of(request).get(pk=professional_id, is_active=True)
         service = business.services.get(pk=service_id, is_active=True)
     except (Professional.DoesNotExist, Service.DoesNotExist):
         return Response(
@@ -367,18 +359,13 @@ def manual_appointment(request):
 
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
+@business_view()
 def reports(request):
-    try:
-        business = Business.objects.get(owner=request.user)
-    except Business.DoesNotExist:
-        return Response(
-            {'error': 'No tienes un negocio registrado'}, status=status.HTTP_404_NOT_FOUND
-        )
 
     date_from = request.query_params.get('date_from')
     date_to = request.query_params.get('date_to')
 
-    appointments = business.appointments.all()
+    appointments = request.business.appointments.all()
 
     if not all(is_date(value) for value in (date_from, date_to) if value):
         return Response({'error': BAD_DATE}, status=status.HTTP_400_BAD_REQUEST)
@@ -422,7 +409,7 @@ def reports(request):
             },
             'revenue': {
                 'total': float(total_revenue),
-                'currency': business.currency,
+                'currency': request.business.currency,
             },
             'top_services': list(top_services),
             'top_professionals': list(top_professionals),

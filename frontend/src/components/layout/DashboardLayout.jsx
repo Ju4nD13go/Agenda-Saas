@@ -3,10 +3,11 @@ import { Calendar, Scissors, Users, BarChart2, Settings, LogOut, Menu, X } from 
 import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { logOut } from '../../services/session'
+import { useMe } from '../../hooks/useMe'
 import { Button } from '../ui/button'
 import { Separator } from '../ui/separator'
 
-const navItems = [
+const ownerItems = [
   { to: '/dashboard', label: 'Agenda', icon: Calendar, end: true },
   { to: '/dashboard/services', label: 'Servicios', icon: Scissors },
   { to: '/dashboard/professionals', label: 'Profesionales', icon: Users },
@@ -14,9 +15,15 @@ const navItems = [
   { to: '/dashboard/settings', label: 'Configuración', icon: Settings },
 ]
 
+// A professional only manages their own agenda
+const staffItems = [{ to: '/dashboard', label: 'Mi agenda', icon: Calendar, end: true }]
+
 export default function DashboardLayout() {
   const navigate = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const { data: me } = useMe()
+  // Nothing until the role is known, so an owner never sees the short menu flash by
+  const navItems = !me ? [] : me.role === 'owner' ? ownerItems : staffItems
 
   const handleLogout = async () => {
     try {
@@ -38,7 +45,7 @@ export default function DashboardLayout() {
       `}>
         <div className="p-6">
           <h1 className="text-xl font-semibold text-gray-900">Agenda SaaS</h1>
-          <p className="text-sm text-gray-500 mt-1">Panel de gestión</p>
+          <p className="text-sm text-gray-500 mt-1">{me?.business_name ?? 'Panel de gestión'}</p>
         </div>
         <Separator />
         <nav className="flex-1 p-4 space-y-1">
@@ -89,6 +96,7 @@ export default function DashboardLayout() {
           <Button
             variant="ghost"
             size="icon"
+            aria-label={sidebarOpen ? 'Cerrar menú' : 'Abrir menú'}
             onClick={() => setSidebarOpen(!sidebarOpen)}
           >
             {sidebarOpen ? <X size={20} /> : <Menu size={20} />}

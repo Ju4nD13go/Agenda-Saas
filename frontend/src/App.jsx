@@ -1,7 +1,11 @@
+import { useEffect } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { queryClient } from './lib/queryClient'
 import { Toaster } from 'react-hot-toast'
 import useAuthStore from './store/authStore'
+import { startSession } from './services/session'
+import { Button } from './components/ui/button'
 
 // Auth
 import LoginPage from './pages/auth/LoginPage'
@@ -18,23 +22,40 @@ import SettingsPage from './pages/dashboard/SettingsPage'
 // Public
 import BookingPage from './pages/public/BookingPage'
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      // Retry only connection or server problems: a 4xx answer will not change by asking again
-      retry: (failures, error) => !(error.response?.status < 500) && failures < 3,
-    },
-  },
-})
+
+function SessionGate({ children }) {
+  const status = useAuthStore((state) => state.status)
+  useEffect(() => {
+    if (status === 'idle') startSession()
+  }, [status])
+  if (status === 'idle' || status === 'checking') {
+    return (
+      <div className="min-h-screen flex items-center justify-center text-gray-500" role="status">
+        Cargando...
+      </div>
+    )
+  }
+  if (status === 'offline') {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4 p-6 text-center">
+        <p className="text-gray-700">
+          No pudimos conectarnos. Revisa tu internet e inténtalo de nuevo.
+        </p>
+        <Button onClick={startSession}>Intentar de nuevo</Button>
+      </div>
+    )
+  }
+  return children
+}
 
 function PrivateRoute({ children }) {
-  const { isAuthenticated } = useAuthStore()
-  return isAuthenticated ? children : <Navigate to="/login" />
+  const status = useAuthStore((state) => state.status)
+  return <SessionGate>{status === 'in' ? children : <Navigate to="/login" />}</SessionGate>
 }
 
 function PublicRoute({ children }) {
-  const { isAuthenticated } = useAuthStore()
-  return !isAuthenticated ? children : <Navigate to="/dashboard" />
+  const status = useAuthStore((state) => state.status)
+  return <SessionGate>{status === 'in' ? <Navigate to="/dashboard" /> : children}</SessionGate>
 }
 
 export default function App() {

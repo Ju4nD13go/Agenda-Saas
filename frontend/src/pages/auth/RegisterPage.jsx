@@ -6,7 +6,7 @@ import { z } from 'zod'
 import toast from 'react-hot-toast'
 import { Check, Circle } from 'lucide-react'
 import api from '../../services/api'
-import useAuthStore from '../../store/authStore'
+import { logIn } from '../../services/session'
 import PasswordInput from '../../components/PasswordInput'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
@@ -33,7 +33,6 @@ const schema = z.object({
 
 export default function RegisterPage() {
   const navigate = useNavigate()
-  const { login } = useAuthStore()
   const [loading, setLoading] = useState(false)
 
   const { register, handleSubmit, setError, control, formState: { errors } } = useForm({
@@ -63,8 +62,7 @@ export default function RegisterPage() {
     // The account exists from here on: a failure below must not suggest signing up again
     try {
       const { email, password } = data
-      const response = await api.post('/auth/token/', { email, password })
-      login(response.data)
+      await logIn({ email, password })
       toast.success('¡Listo! Tu cuenta está creada.')
       navigate('/dashboard')
     } catch {

@@ -43,6 +43,7 @@ INSTALLED_APPS = [
     # Third party
     'rest_framework',
     'django_tasks_db',
+    'rest_framework_simplejwt.token_blacklist',
     'corsheaders',
     # Project apps
     'users',
@@ -151,18 +152,18 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': ('rest_framework.permissions.IsAuthenticated',),
 }
 
-# JWT
+# Session: see users/session.py
 SIMPLE_JWT = {
-    'ACCESS_TOKEN_LIFETIME': timedelta(
-        minutes=int(config('JWT_ACCESS_TOKEN_LIFETIME_MINUTES', default=1440))
-    ),
-    'REFRESH_TOKEN_LIFETIME': timedelta(
-        days=int(config('JWT_REFRESH_TOKEN_LIFETIME_DAYS', default=7))
-    ),
-    'ROTATE_REFRESH_TOKENS': True,
-    'BLACKLIST_AFTER_ROTATION': True,
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=15),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=30),
+    'CHECK_REVOKE_TOKEN': True,  # changing the password ends every session
     'AUTH_HEADER_TYPES': ('Bearer',),
 }
+REFRESH_COOKIE_NAME = 'agenda_refresh'
+REFRESH_COOKIE_PATH = '/api/auth/'
+# HTTPS only. Browsers accept Secure cookies on http://localhost, so local development
+# works too; set it to False only if your browser refuses (e.g. Safari on localhost).
+REFRESH_COOKIE_SECURE = config('REFRESH_COOKIE_SECURE', default=True, cast=bool)
 
 # CORS
 CORS_ALLOWED_ORIGINS = [

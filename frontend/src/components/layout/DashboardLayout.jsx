@@ -1,7 +1,8 @@
 import { Outlet, NavLink, useNavigate } from 'react-router-dom'
 import { Calendar, Scissors, Users, BarChart2, Settings, LogOut, Menu, X } from 'lucide-react'
 import { useState } from 'react'
-import useAuthStore from '../../store/authStore'
+import toast from 'react-hot-toast'
+import { logOut } from '../../services/session'
 import { Button } from '../ui/button'
 import { Separator } from '../ui/separator'
 
@@ -14,13 +15,16 @@ const navItems = [
 ]
 
 export default function DashboardLayout() {
-  const { logout } = useAuthStore()
   const navigate = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
-  const handleLogout = () => {
-    logout()
-    navigate('/login')
+  const handleLogout = async () => {
+    try {
+      await logOut()
+      navigate('/login')
+    } catch {
+      toast.error('No pudimos cerrar tu sesión. Revisa tu internet e inténtalo de nuevo.')
+    }
   }
 
   return (

@@ -4,8 +4,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import toast from 'react-hot-toast'
-import api from '../../services/api'
-import useAuthStore from '../../store/authStore'
+import { logIn } from '../../services/session'
 import PasswordInput from '../../components/PasswordInput'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
@@ -19,7 +18,6 @@ const schema = z.object({
 
 export default function LoginPage() {
   const navigate = useNavigate()
-  const { login } = useAuthStore()
   const [loading, setLoading] = useState(false)
 
   const { register, handleSubmit, formState: { errors } } = useForm({
@@ -29,8 +27,7 @@ export default function LoginPage() {
   const onSubmit = async (data) => {
     setLoading(true)
     try {
-      const response = await api.post('/auth/token/', data)
-      login(response.data)
+      await logIn(data)
       toast.success('Bienvenido')
       navigate('/dashboard')
     } catch (error) {

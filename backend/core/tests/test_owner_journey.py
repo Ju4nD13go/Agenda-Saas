@@ -29,7 +29,6 @@ def register_and_login(email):
 
 def test_owner_sets_up_business_receives_booking_and_sees_report():
     owner = register_and_login('laura@example.com')
-    register_and_login('pedro@example.com')
     visitor = APIClient()
     day = timezone.localdate() + dt.timedelta(days=7)
 
@@ -44,13 +43,20 @@ def test_owner_sets_up_business_receives_booking_and_sees_report():
     )
     assert service.status_code == 201
 
-    professional = owner.post(
-        '/api/businesses/me/professionals/',
+    invitation = owner.post(
+        '/api/businesses/me/invitations/',
         {'email': 'pedro@example.com', 'service_ids': [service.data['id']]},
         format='json',
     )
-    assert professional.status_code == 201
-    professional_id = professional.data['id']
+    assert invitation.status_code == 201
+    token = invitation.data['link'].rsplit('/', 1)[-1]
+    joined = APIClient().post(
+        f'/api/invitations/{token}/accept/',
+        {'first_name': 'Pedro', 'last_name': 'Ruiz', 'password': PASSWORD},
+        format='json',
+    )
+    assert joined.status_code == 201
+    professional_id = owner.get('/api/businesses/me/professionals/').data[0]['id']
 
     schedule = owner.post(
         f'/api/appointments/professionals/{professional_id}/schedules/',

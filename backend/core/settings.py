@@ -150,6 +150,8 @@ REST_FRAMEWORK = {
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ),
     'DEFAULT_PERMISSION_CLASSES': ('rest_framework.permissions.IsAuthenticated',),
+    # Per IP, for public endpoints that opt in with throttle_scope (the rest comes in PR F)
+    'DEFAULT_THROTTLE_RATES': {'invitations': '20/hour'},
 }
 
 # Session: see users/session.py
@@ -166,9 +168,9 @@ REFRESH_COOKIE_PATH = '/api/auth/'
 REFRESH_COOKIE_SECURE = config('REFRESH_COOKIE_SECURE', default=True, cast=bool)
 
 # CORS
-CORS_ALLOWED_ORIGINS = [
-    config('FRONTEND_URL', default='http://localhost:5173'),
-]
+# Where the web app lives: CORS and the links sent by email (invitations)
+FRONTEND_URL = config('FRONTEND_URL', default='http://localhost:5173').rstrip('/')
+CORS_ALLOWED_ORIGINS = [FRONTEND_URL]
 
 # Background tasks: stored in PostgreSQL, run by `manage.py db_worker`
 TASKS = {'default': {'BACKEND': 'django_tasks_db.DatabaseBackend'}}

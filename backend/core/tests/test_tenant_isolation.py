@@ -45,6 +45,9 @@ ISOLATION_CHECKED = {
     'public_business',
     'create_appointment',
     'users_me',
+    'invitations',  # businesses/tests/test_invitations.py
+    'invitation_detail',
+    'invitation_resend',
 }
 NOT_TENANT_DATA = {
     'create_business',  # creates the caller's own business
@@ -52,6 +55,8 @@ NOT_TENANT_DATA = {
     'token_obtain_pair',
     'token_refresh',
     'logout',
+    'invitation_public',  # by secret token, no business from the client
+    'invitation_accept',
 }
 
 

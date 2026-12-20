@@ -1,14 +1,32 @@
 from django.db import IntegrityError, transaction
+from django.views.decorators.cache import never_cache
 from rest_framework import status
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.decorators import (
+    api_view,
+    parser_classes,
+    permission_classes,
+    throttle_classes,
+)
+from rest_framework.parsers import JSONParser
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import SimpleRateThrottle
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from core.tenancy import business_view, membership_of
 from users.models import User
+from users.serializers import RegisterSerializer
+from users.session import set_refresh_cookie
 
+from . import invitations as invites
 from .models import Membership, Professional, Service
-from .serializers import BusinessSerializer, ProfessionalSerializer, ServiceSerializer
+from .serializers import (
+    BAD_EMAIL,
+    BusinessSerializer,
+    InvitationSerializer,
+    ProfessionalSerializer,
+    ServiceSerializer,
+)
 
 ALREADY_IN_A_BUSINESS = 'Ya perteneces a un negocio.'
 
@@ -119,9 +137,21 @@ CANNOT_ADD = (
 )
 
 
+USE_INVITATION = 'Para sumar a otra persona, envíale una invitación.'
+
+
 def add_professional(request, business):
+    """Without an invitation only two people can be added: the owner themselves ("Yo también
+    atiendo") and someone who already accepted once and was deactivated."""
     if not isinstance(request.data, dict):
         return Response({'error': CANNOT_ADD}, status=status.HTTP_400_BAD_REQUEST)
+    email = str(request.data.get('email'))
+    is_self = email.lower() == request.user.email.lower()
+    if (
+        not is_self
+        and not business.professionals.filter(user__email__iexact=email, is_active=False).exists()
+    ):
+        return Response({'error': USE_INVITATION}, status=status.HTTP_400_BAD_REQUEST)
     try:
         user = User.objects.get_by_natural_key(str(request.data.get('email')))
     except User.DoesNotExist:
@@ -203,3 +233,152 @@ def professional_detail(request, pk):
         professional.is_active = False
         professional.save()
         return Response({'message': 'Profesional desactivado'}, status=status.HTTP_200_OK)
+
+
+# --- Invitations: the owner's side -------------------------------------------------------
+
+
+@api_view(['GET', 'POST'])
+@permission_classes([IsAuthenticated])
+@business_view()
+def invitations(request):
+    business = request.business
+    if request.method == 'GET':
+        pending = invites.open_invitations(business).order_by('-created_at')
+        return Response(InvitationSerializer(pending, many=True).data)
+
+    if not isinstance(request.data, dict):
+        return Response({'email': [BAD_EMAIL]}, status=status.HTTP_400_BAD_REQUEST)
+    serializer = InvitationSerializer(data=request.data, context={'business': business})
+    if not serializer.is_valid():
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    email = serializer.validated_data['email'].lower()
+    if business.professionals.filter(user__email__iexact=email, is_active=True).exists():
+        return Response(
+            {'error': 'Esta persona ya está en tu equipo.'}, status=status.HTTP_400_BAD_REQUEST
+        )
+    invitation, link = invites.invite(
+        business, request.user, email, serializer.validated_data.get('services', [])
+    )
+    data = InvitationSerializer(invitation).data
+    return Response({**data, 'link': link}, status=status.HTTP_201_CREATED)
+
+
+def own_open_invitation(request, pk):
+    return invites.open_invitations(request.business).filter(pk=pk).first()
+
+
+@api_view(['DELETE'])
+@permission_classes([IsAuthenticated])
+@business_view()
+def invitation_detail(request, pk):
+    invitation = own_open_invitation(request, pk)
+    if invitation is None:
+        return Response({'error': 'No encontrado'}, status=status.HTTP_404_NOT_FOUND)
+    invites.cancel(invitation)
+    return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@business_view()
+def invitation_resend(request, pk):
+    invitation = own_open_invitation(request, pk)
+    if invitation is None:
+        return Response({'error': 'No encontrado'}, status=status.HTTP_404_NOT_FOUND)
+    link = invites.resend(invitation)
+    return Response({**InvitationSerializer(invitation).data, 'link': link})
+
+
+# --- Invitations: the invited person's side (public, by token) ---------------------------
+
+
+class InvitationRateThrottle(SimpleRateThrottle):
+    """Per IP, logged in or not: guessing tokens or flooding sign-ups gets slowed down."""
+
+    scope = 'invitations'
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {'scope': self.scope, 'ident': self.get_ident(request)}
+
+
+def invalid_link(token):
+    return Response({'error': invites.not_valid_message(token)}, status=status.HTTP_404_NOT_FOUND)
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+@throttle_classes([InvitationRateThrottle])
+def invitation_public(request, token):
+    invitation = invites.find(token)
+    if invitation is None:
+        return invalid_link(token)
+    return Response(
+        {
+            'business_name': invitation.business.name,
+            'invited_by': invitation.invited_by.first_name,
+            'email': invitation.email,
+            'has_account': User.objects.filter(email__iexact=invitation.email).exists(),
+        }
+    )
+
+
+class LinkUsed(Exception):
+    pass
+
+
+@never_cache
+@api_view(['POST'])
+@permission_classes([AllowAny])
+@throttle_classes([InvitationRateThrottle])
+@parser_classes([JSONParser])
+def invitation_accept(request, token):
+    invitation = invites.find(token)
+    if invitation is None:
+        return invalid_link(token)
+
+    account = User.objects.filter(email__iexact=invitation.email).first()
+    if account is not None:
+        # Joining a team with an existing account needs that account's own session
+        if not request.user.is_authenticated or request.user.pk != account.pk:
+            return Response(
+                {'error': f'Inicia sesión con {invitation.email} para aceptar la invitación.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        try:
+            with transaction.atomic():
+                joined = invites.accept(token, account)
+        except invites.InvitationError as error:
+            return Response({'error': str(error)}, status=status.HTTP_400_BAD_REQUEST)
+        if joined is None:
+            return invalid_link(token)
+        return Response({'message': f'Listo, ya eres parte de {invitation.business.name}.'})
+
+    data = request.data if isinstance(request.data, dict) else {}
+    if not str(data.get('first_name', '')).strip():
+        return Response({'first_name': ['Escribe tu nombre.']}, status=status.HTTP_400_BAD_REQUEST)
+    signup = RegisterSerializer(
+        data={
+            'email': invitation.email,
+            'first_name': data.get('first_name'),
+            'last_name': data.get('last_name', ''),
+            'password': data.get('password'),
+        }
+    )
+    if not signup.is_valid():
+        return Response(signup.errors, status=status.HTTP_400_BAD_REQUEST)
+    try:
+        with transaction.atomic():
+            user = signup.save()
+            if invites.accept(token, user) is None:
+                raise LinkUsed
+    except LinkUsed:
+        return invalid_link(token)
+    except invites.InvitationError as error:
+        return Response({'error': str(error)}, status=status.HTTP_400_BAD_REQUEST)
+
+    # Same session as logging in: access token in the body, refresh token in the cookie
+    refresh = RefreshToken.for_user(user)
+    response = Response({'access': str(refresh.access_token)}, status=status.HTTP_201_CREATED)
+    set_refresh_cookie(response, refresh)
+    return response

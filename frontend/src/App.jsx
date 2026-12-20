@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClient } from './lib/queryClient'
 import { Toaster } from 'react-hot-toast'
@@ -22,6 +22,8 @@ import SettingsPage from './pages/dashboard/SettingsPage'
 // Public
 import BookingPage from './pages/public/BookingPage'
 import { useMe } from './hooks/useMe'
+import InvitationPage from './pages/public/InvitationPage'
+import { nextPage } from './lib/next'
 
 
 function SessionGate({ children }) {
@@ -63,7 +65,8 @@ function OwnerRoute({ children }) {
 
 function PublicRoute({ children }) {
   const status = useAuthStore((state) => state.status)
-  return <SessionGate>{status === 'in' ? <Navigate to="/dashboard" /> : children}</SessionGate>
+  const { search } = useLocation()
+  return <SessionGate>{status === 'in' ? <Navigate to={nextPage(search)} /> : children}</SessionGate>
 }
 
 export default function App() {
@@ -76,6 +79,7 @@ export default function App() {
           <Route path="/login" element={<PublicRoute><LoginPage /></PublicRoute>} />
           <Route path="/register" element={<PublicRoute><RegisterPage /></PublicRoute>} />
           <Route path="/book/:slug" element={<BookingPage />} />
+          <Route path="/invitacion/:token" element={<SessionGate><InvitationPage /></SessionGate>} />
 
           {/* Rutas privadas */}
           <Route path="/dashboard" element={<PrivateRoute><DashboardLayout /></PrivateRoute>}>

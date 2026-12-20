@@ -110,3 +110,35 @@ def send_reminder(appointment, hours_before=24):
         text=f'Recuerda que tienes una cita {when} en {appointment.business.name}:\n\n'
         f'{appointment_text(appointment)}',
     )
+
+
+def send_invitation(invitation, link):
+    """The invitation email. The link is the key to join the team: it is never logged, and a
+    failure only logs, because the owner can still share the link by WhatsApp."""
+    business = invitation.business.name
+    inviter = invitation.invited_by.first_name or 'El dueño'
+    html_content = format_html(
+        '<h2>Te invitaron a {}</h2>'
+        '<p>{} quiere que manejes tu agenda de citas en <strong>{}</strong> con Agenda.</p>'
+        '<p><a href="{}">Aceptar la invitación</a></p>'
+        '<p>El enlace sirve durante 7 días. Si no esperabas este correo, ignóralo.</p>',
+        business,
+        inviter,
+        business,
+        link,
+    )
+    text = (
+        f'{inviter} quiere que manejes tu agenda de citas en {business} con Agenda.\n\n'
+        f'Acepta la invitación aquí: {link}\n\n'
+        'El enlace sirve durante 7 días. Si no esperabas este correo, ignóralo.'
+    )
+    message = EmailMultiAlternatives(
+        subject=f'Te invitaron a {one_line(business)}', body=text, to=[invitation.email]
+    )
+    message.attach_alternative(html_content, 'text/html')
+    try:
+        message.send()
+    except Exception as error:
+        logger.warning('Invitation %s email failed: %s', invitation.pk, type(error).__name__)
+        return False
+    return True

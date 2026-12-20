@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import toast from 'react-hot-toast'
 import { logIn } from '../../services/session'
+import { nextPage } from '../../lib/next'
 import PasswordInput from '../../components/PasswordInput'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
@@ -18,10 +19,13 @@ const schema = z.object({
 
 export default function LoginPage() {
   const navigate = useNavigate()
+  const { search } = useLocation()
   const [loading, setLoading] = useState(false)
 
   const { register, handleSubmit, formState: { errors } } = useForm({
-    resolver: zodResolver(schema)
+    resolver: zodResolver(schema),
+    // Coming from an invitation, the email is already known
+    defaultValues: { email: new URLSearchParams(search).get('email') ?? '' },
   })
 
   const onSubmit = async (data) => {
@@ -29,7 +33,7 @@ export default function LoginPage() {
     try {
       await logIn(data)
       toast.success('Bienvenido')
-      navigate('/dashboard')
+      navigate(nextPage(search))
     } catch (error) {
       if (error.response?.status === 401) {
         toast.error('El correo o la contraseña no coinciden. Revísalos e inténtalo de nuevo.')

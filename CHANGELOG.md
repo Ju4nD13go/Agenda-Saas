@@ -1,5 +1,20 @@
 # Cambios
 
+## Semana 3: cuentas y equipo (en curso)
+
+### Para los negocios
+
+- La sesión dura 30 días y se renueva sola con el uso: el dueño casi nunca tiene que volver a iniciar sesión.
+- Si se cae el internet al abrir la app, se muestra "No pudimos conectarnos" con un botón para intentar de nuevo, en vez de sacar a la persona.
+- Cerrar sesión la cierra en todas las pestañas y borra lo que se veía en pantalla. Sin internet, avisa en vez de fingir que la cerró.
+- Al actualizar, todos deben iniciar sesión una vez.
+
+### Seguridad
+
+- La sesión ya no se guarda donde el código de la página la pueda leer: la llave corta (15 minutos) vive en memoria y la larga en una cookie protegida.
+- Cerrar sesión la anula de verdad en el servidor, y cambiar la contraseña cierra todas las sesiones abiertas.
+- La base de datos guarda solo el identificador de cada sesión, nunca la llave completa.
+
 ## Semana 2: reservas confiables (diciembre de 2026)
 
 Las reservas ya no pueden quedar mal hechas: las reglas viven en un solo lugar y la base de datos impide citas cruzadas.

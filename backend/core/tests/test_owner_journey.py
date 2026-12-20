@@ -24,11 +24,11 @@ def register_and_login(email):
     tokens = client.post('/api/auth/token/', {'email': email, 'password': PASSWORD}, format='json')
     assert tokens.status_code == 200
     client.credentials(HTTP_AUTHORIZATION=f'Bearer {tokens.data["access"]}')
-    return client, tokens.data['refresh']
+    return client
 
 
 def test_owner_sets_up_business_receives_booking_and_sees_report():
-    owner, refresh = register_and_login('laura@example.com')
+    owner = register_and_login('laura@example.com')
     register_and_login('pedro@example.com')
     visitor = APIClient()
     day = timezone.localdate() + dt.timedelta(days=7)
@@ -85,7 +85,7 @@ def test_owner_sets_up_business_receives_booking_and_sees_report():
     assert report.data['summary']['completed'] == 1
     assert report.data['revenue'] == {'total': 25000.0, 'currency': 'COP'}
 
-    renewed = visitor.post('/api/auth/token/refresh/', {'refresh': refresh}, format='json')
+    renewed = owner.post('/api/auth/token/refresh/')
     assert renewed.status_code == 200
 
 

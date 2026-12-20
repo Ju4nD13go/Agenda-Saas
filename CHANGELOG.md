@@ -14,6 +14,7 @@
 - Si ya tienes un negocio e intentas crear otro, ves un mensaje claro en vez de un error.
 - Nueva página "Tu equipo": invitas a un profesional con su correo y le llega un enlace. También puedes mandárselo por WhatsApp o copiarlo. El enlace sirve 7 días y una sola vez.
 - Quien recibe la invitación crea su cuenta desde el enlace (o inicia sesión si ya tiene una) y entra directo a "Mi agenda".
+- Si una invitación vence sin respuesta, "Tu equipo" lo avisa y puedes enviarla de nuevo con un clic.
 - "Yo también atiendo clientes": el dueño se suma como profesional con un clic.
 
 ### Seguridad

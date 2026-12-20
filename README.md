@@ -76,6 +76,7 @@ Antes de cada commit se corren ruff, limpieza de espacios y un bloqueo que impid
 | `docker compose up -d` / `docker compose down` | Encender / apagar PostgreSQL |
 | `uv run python manage.py db_worker` | Ejecutar las tareas en segundo plano (correos) |
 | `uv run python manage.py send_reminders` | Enviar los recordatorios de 24 h y 1 h (en producción, cada 15 minutos con cron) |
+| `uv run python manage.py prune_invitations` | Borrar invitaciones vencidas, aceptadas o canceladas hace más de 30 días (en producción, una vez al día con cron) |
 | `uv run pytest` | Pruebas del backend |
 | `uv run ruff check . && uv run ruff format .` | Lint y formato del backend |
 | `uv run python manage.py makemigrations` | Crear migraciones |

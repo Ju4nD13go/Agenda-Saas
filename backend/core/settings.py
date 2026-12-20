@@ -150,8 +150,15 @@ REST_FRAMEWORK = {
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ),
     'DEFAULT_PERMISSION_CLASSES': ('rest_framework.permissions.IsAuthenticated',),
-    # Per IP, for public endpoints that opt in with throttle_scope (the rest comes in PR F)
-    'DEFAULT_THROTTLE_RATES': {'invitations': '20/hour'},
+    # Only for the views that opt in (the rest comes in PR F)
+    'DEFAULT_THROTTLE_RATES': {
+        'invitation_view': '60/hour',  # per IP
+        'invitation_accept': '20/hour',  # per IP
+        'invitations_sent': '30/day',  # per owner: invitations and resends are emails
+    },
+    # Proxies in front of Django that set X-Forwarded-For (0 = use the connection's IP).
+    # Set it to the real number in production, or rate limits can be dodged or shared.
+    'NUM_PROXIES': config('NUM_PROXIES', default=0, cast=int),
 }
 
 # Session: see users/session.py

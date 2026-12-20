@@ -44,8 +44,11 @@ def send_email(to_email, subject, html_content, appointment, notification_type, 
     return True
 
 
-def one_line(text):
-    return ' '.join(str(text).split())
+def one_line(text, limit=None):
+    text = ' '.join(str(text).split())
+    if limit and len(text) > limit:
+        return text[: limit - 1].rstrip() + '…'
+    return text
 
 
 def appointment_rows(appointment):
@@ -114,26 +117,36 @@ def send_reminder(appointment, hours_before=24):
 
 def send_invitation(invitation, link):
     """The invitation email. The link is the key to join the team: it is never logged, and a
-    failure only logs, because the owner can still share the link by WhatsApp."""
-    business = invitation.business.name
-    inviter = invitation.invited_by.first_name or 'El dueño'
+    failure only logs, because the owner can still share the link by WhatsApp. Names are cut
+    short: an owner types them, and the email goes out from our domain."""
+    business = one_line(invitation.business.name, 60)
+    inviter = one_line(invitation.invited_by.first_name, 30) or business
     html_content = format_html(
-        '<h2>Te invitaron a {}</h2>'
-        '<p>{} quiere que manejes tu agenda de citas en <strong>{}</strong> con Agenda.</p>'
-        '<p><a href="{}">Aceptar la invitación</a></p>'
-        '<p>El enlace sirve durante 7 días. Si no esperabas este correo, ignóralo.</p>',
-        business,
+        '<h2>{} te invitó a unirte a {}</h2>'
+        '<p>Únete al equipo de <strong>{}</strong> en Agenda. Ahí podrás ver tus citas del día '
+        'desde el celular.</p>'
+        '<p><a href="{}" style="display:inline-block;background:#15803d;color:#ffffff;'
+        'padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold">'
+        'Aceptar la invitación</a></p>'
+        '<p>Si el botón no abre, copia este enlace en tu navegador:<br>{}</p>'
+        '<p>El enlace sirve durante 7 días. Si tienes dudas, escríbele a {}. Si no esperabas '
+        'este correo, ignóralo.</p>',
         inviter,
         business,
+        business,
         link,
+        link,
+        inviter,
     )
     text = (
-        f'{inviter} quiere que manejes tu agenda de citas en {business} con Agenda.\n\n'
+        f'{inviter} te invitó a unirte al equipo de {business} en Agenda. Ahí podrás ver tus '
+        'citas del día desde el celular.\n\n'
         f'Acepta la invitación aquí: {link}\n\n'
-        'El enlace sirve durante 7 días. Si no esperabas este correo, ignóralo.'
+        f'El enlace sirve durante 7 días. Si tienes dudas, escríbele a {inviter}. '
+        'Si no esperabas este correo, ignóralo.'
     )
     message = EmailMultiAlternatives(
-        subject=f'Te invitaron a {one_line(business)}', body=text, to=[invitation.email]
+        subject=f'{inviter} te invitó a unirte a {business}', body=text, to=[invitation.email]
     )
     message.attach_alternative(html_content, 'text/html')
     try:

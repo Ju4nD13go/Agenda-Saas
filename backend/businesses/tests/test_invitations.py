@@ -344,3 +344,137 @@ def test_staff_cannot_invite(shop):
         '/api/businesses/me/invitations/', {'email': 'x@example.com'}, format='json'
     )
     assert response.status_code == 403
+
+
+# --- After review ------------------------------------------------------------------------
+
+
+def test_expired_invitations_stay_listed_and_can_be_sent_again(shop):
+    old, data = invite(shop)
+    Invitation.objects.update(expires_at=timezone.now() - dt.timedelta(hours=1))
+
+    listed = shop.owner_client.get('/api/businesses/me/invitations/').data
+    response = shop.owner_client.post(f'/api/businesses/me/invitations/{data["id"]}/resend/')
+
+    assert [i['email'] for i in listed] == ['pedro@example.com']
+    assert response.status_code == 200
+    assert accept_new(response.data['link'].rsplit('/', 1)[-1]).status_code == 201
+
+
+def test_answered_invitation_cannot_be_resent_or_cancelled(shop):
+    token, data = invite(shop)
+    accept_new(token)
+    url = f'/api/businesses/me/invitations/{data["id"]}/'
+    assert shop.owner_client.post(url + 'resend/').status_code == 404
+    assert shop.owner_client.delete(url).status_code == 404
+    assert Invitation.objects.get().cancelled_at is None
+
+
+def test_a_mail_problem_still_gives_the_owner_the_link(
+    shop, monkeypatch, django_capture_on_commit_callbacks
+):
+    def broken(*args, **kwargs):
+        raise RuntimeError('database hiccup after commit')
+
+    monkeypatch.setattr('businesses.invitations.send_invitation', broken)
+    with django_capture_on_commit_callbacks(execute=True):
+        response = shop.owner_client.post(
+            '/api/businesses/me/invitations/', {'email': 'pedro@example.com'}, format='json'
+        )
+    assert response.status_code == 201
+    assert '/invitacion/' in response.data['link']
+
+
+def test_long_names_are_cut_in_the_subject(mailoutbox, django_capture_on_commit_callbacks):
+    business = BusinessFactory(name='Barbería ' * 11, owner=UserFactory(first_name='Ana'))
+    with django_capture_on_commit_callbacks(execute=True):
+        invite_as(business, 'pedro@example.com')
+    assert len(mailoutbox[0].subject) < 110
+
+
+def invite_as(business, email):
+    return client_for(business.owner).post(
+        '/api/businesses/me/invitations/', {'email': email}, format='json'
+    )
+
+
+def test_email_with_accents_is_refused_when_inviting(shop):
+    response = shop.owner_client.post(
+        '/api/businesses/me/invitations/', {'email': 'pedró@example.com'}, format='json'
+    )
+    assert response.status_code == 400
+    assert not Invitation.objects.exists()
+
+
+def test_an_owner_cannot_send_unlimited_invitations(shop, monkeypatch):
+    from businesses.views import InvitationSendThrottle
+
+    monkeypatch.setattr(InvitationSendThrottle, 'THROTTLE_RATES', {'invitations_sent': '2/day'})
+    codes = [invite_as(shop, f'p{n}@example.com').status_code for n in range(3)]
+    assert codes == [201, 201, 429]
+    assert shop.owner_client.get('/api/businesses/me/invitations/').status_code == 200
+
+
+def test_a_made_up_forwarded_ip_does_not_dodge_the_limit(shop, monkeypatch):
+    from businesses.views import InvitationAcceptThrottle
+
+    monkeypatch.setattr(InvitationAcceptThrottle, 'THROTTLE_RATES', {'invitation_accept': '2/hour'})
+    codes = [
+        client_for()
+        .post(
+            '/api/invitations/nada/accept/', {}, format='json', HTTP_X_FORWARDED_FOR=f'10.0.0.{n}'
+        )
+        .status_code
+        for n in range(3)
+    ]
+    assert codes[-1] == 429
+
+
+def test_coming_back_keeps_services_when_the_invitation_has_none(shop):
+    service = ServiceFactory(business=shop)
+    former = ProfessionalFactory(business=shop, user=UserFactory(email='pedro@example.com'))
+    former.services.add(service)
+    former.is_active = False
+    former.save()
+    token, _ = invite(shop)
+
+    client_for(former.user).post(f'/api/invitations/{token}/accept/', {}, format='json')
+
+    assert list(former.services.all()) == [service]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_two_invitations_to_the_same_email_at_once():
+    business = BusinessFactory()
+    start = threading.Barrier(2, timeout=10)
+    codes = []
+
+    def tap():
+        try:
+            start.wait()
+            codes.append(invite_as(business, 'pedro@example.com').status_code)
+        finally:
+            connection.close()
+
+    taps = [threading.Thread(target=tap) for _ in range(2)]
+    for thread in taps:
+        thread.start()
+    for thread in taps:
+        thread.join()
+
+    assert codes == [201, 201]
+    assert Invitation.objects.filter(cancelled_at__isnull=True).count() == 1
+
+
+def test_old_invitations_are_forgotten_after_a_month(shop):
+    from django.core.management import call_command
+
+    invite(shop, 'vieja@example.com')
+    invite(shop, 'nueva@example.com')
+    Invitation.objects.filter(email='vieja@example.com').update(
+        expires_at=timezone.now() - dt.timedelta(days=31)
+    )
+
+    call_command('prune_invitations')
+
+    assert list(Invitation.objects.values_list('email', flat=True)) == ['nueva@example.com']

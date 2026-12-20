@@ -55,13 +55,18 @@ export default function InvitationPage() {
   })
 
   const joined = (message) => {
-    queryClient.removeQueries({ queryKey: ['me'] })
+    // Nothing from a previous account on this device may stay on screen
+    queryClient.clear()
     toast.success(message)
     navigate('/dashboard')
   }
 
   if (invitation.isLoading) {
-    return <Frame title="Un momento…" description="Estamos revisando tu invitación." />
+    return (
+      <div role="status">
+        <Frame title="Un momento…" description="Estamos revisando tu invitación." />
+      </div>
+    )
   }
   if (invitation.isError) {
     const gone = invitation.error.response?.status === 404
@@ -69,7 +74,10 @@ export default function InvitationPage() {
       <Frame title={gone ? 'Esta invitación ya no sirve' : 'No pudimos abrir tu invitación'}>
         <p className="text-gray-700" role="alert">
           {gone
-            ? serverMessage(invitation.error, 'Pídele al dueño del negocio que te envíe otra.')
+            ? serverMessage(
+                invitation.error,
+                'Puede que haya vencido o que ya la hayan usado. Pídele a quien te invitó que te envíe una nueva.'
+              )
             : 'Revisa tu internet e inténtalo de nuevo.'}
         </p>
         {!gone && <Button onClick={() => invitation.refetch()}>Intentar de nuevo</Button>}
@@ -79,7 +87,7 @@ export default function InvitationPage() {
 
   const { business_name: business, invited_by: inviter, email, has_account } = invitation.data
   const title = `Únete a ${business}`
-  const description = `${inviter || 'El dueño'} te invitó a manejar tu agenda de citas en ${business}.`
+  const description = `${inviter || business} te invitó a unirte al equipo de ${business} y ver tus citas.`
   return has_account ? (
     <Frame title={title} description={description}>
       <ExistingAccount token={token} email={email} onJoined={joined} />
@@ -94,6 +102,7 @@ export default function InvitationPage() {
 function ExistingAccount({ token, email, onJoined }) {
   const status = useAuthStore((state) => state.status)
   const [loading, setLoading] = useState(false)
+  const [problem, setProblem] = useState('')
   const loginLink = `/login?next=${encodeURIComponent(`/invitacion/${token}`)}&email=${encodeURIComponent(email)}`
 
   if (status !== 'in') {
@@ -102,8 +111,8 @@ function ExistingAccount({ token, email, onJoined }) {
         <p className="text-gray-700">
           Ya tienes una cuenta con <strong>{email}</strong>. Inicia sesión para aceptar.
         </p>
-        <Button asChild className="w-full">
-          <Link to={loginLink}>Iniciar sesión</Link>
+        <Button asChild className="w-full min-h-11">
+          <Link to={loginLink}>Entrar para aceptar</Link>
         </Button>
       </>
     )
@@ -116,11 +125,11 @@ function ExistingAccount({ token, email, onJoined }) {
       onJoined(data.message)
     } catch (error) {
       setLoading(false)
-      if (error.response?.status === 403) {
-        toast.error(serverMessage(error, `Inicia sesión con ${email} para aceptar.`))
-        return
-      }
-      toast.error(serverMessage(error, 'No pudimos aceptar la invitación. Inténtalo de nuevo.'))
+      setProblem(
+        error.response
+          ? serverMessage(error, 'No pudimos aceptar la invitación. Inténtalo de nuevo.')
+          : 'No pudimos conectarnos. Revisa tu internet e inténtalo de nuevo.'
+      )
     }
   }
 
@@ -135,13 +144,16 @@ function ExistingAccount({ token, email, onJoined }) {
   return (
     <>
       <p className="text-gray-700">
-        La invitación es para <strong>{email}</strong>. Si es tu cuenta, acéptala.
+        Esta invitación es para <strong className="break-all">{email}</strong>. ¿Es tu cuenta?
       </p>
-      <Button className="w-full" onClick={accept} disabled={loading}>
-        {loading ? 'Aceptando…' : 'Aceptar la invitación'}
+      {problem && (
+        <p role="alert" className="text-sm text-red-700">{problem}</p>
+      )}
+      <Button className="w-full min-h-11" onClick={accept} disabled={loading}>
+        {loading ? 'Aceptando…' : 'Sí, aceptar y unirme'}
       </Button>
-      <Button variant="ghost" className="w-full" onClick={switchAccount}>
-        No es mi cuenta: cerrar sesión
+      <Button variant="ghost" className="w-full min-h-11" onClick={switchAccount}>
+        No soy yo, entrar con otra cuenta
       </Button>
     </>
   )
@@ -163,6 +175,11 @@ function NewAccount({ token, email, onJoined }) {
     } catch (error) {
       setLoading(false)
       const serverErrors = error.response?.data ?? {}
+      if (serverErrors.email) {
+        // Someone created an account with this email a moment ago
+        toast.error('Ya existe una cuenta con este correo. Recarga la página e inicia sesión.')
+        return
+      }
       const fields = Object.keys(schema.shape).filter((field) => Array.isArray(serverErrors[field]))
       fields.forEach((field, index) => {
         setError(field, { message: serverErrors[field].join(' ') }, { shouldFocus: index === 0 })
@@ -170,29 +187,28 @@ function NewAccount({ token, email, onJoined }) {
       toast.error(
         fields.length > 0
           ? 'Revisa los campos marcados'
-          : serverMessage(error, 'No pudimos crear tu cuenta. Inténtalo de nuevo.')
+          : error.response
+            ? serverMessage(error, 'No pudimos crear tu cuenta. Inténtalo de nuevo.')
+            : 'No pudimos conectarnos. Revisa tu internet e inténtalo de nuevo.'
       )
     }
   }
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-      <p className="text-gray-700">Crea tu cuenta para entrar. Solo toma un minuto.</p>
-      <div className="space-y-2">
-        <Label htmlFor="email">Correo electrónico</Label>
-        <Input id="email" value={email} readOnly aria-describedby="email-note" />
-        <p id="email-note" className="text-sm text-gray-500">La invitación es para este correo.</p>
-      </div>
+      <p className="text-gray-700">
+        Tu cuenta será para <strong className="break-all">{email}</strong>. Solo toma un minuto.
+      </p>
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-2">
           <Label htmlFor="first_name">Nombre</Label>
-          <Input id="first_name" autoComplete="given-name" {...register('first_name')} />
-          {errors.first_name && <p className="text-sm text-red-600">{errors.first_name.message}</p>}
+          <Input id="first_name" autoComplete="given-name" className="h-11" aria-invalid={!!errors.first_name} {...register('first_name')} />
+          {errors.first_name && <p role="alert" className="text-sm text-red-600">{errors.first_name.message}</p>}
         </div>
         <div className="space-y-2">
           <Label htmlFor="last_name">Apellido</Label>
-          <Input id="last_name" autoComplete="family-name" {...register('last_name')} />
-          {errors.last_name && <p className="text-sm text-red-600">{errors.last_name.message}</p>}
+          <Input id="last_name" autoComplete="family-name" className="h-11" aria-invalid={!!errors.last_name} {...register('last_name')} />
+          {errors.last_name && <p role="alert" className="text-sm text-red-600">{errors.last_name.message}</p>}
         </div>
       </div>
       <div className="space-y-2">
@@ -209,7 +225,7 @@ function NewAccount({ token, email, onJoined }) {
         )}
         <PasswordRules id="password-rules" password={password} />
       </div>
-      <Button type="submit" className="w-full" disabled={loading}>
+      <Button type="submit" className="w-full min-h-11" disabled={loading}>
         {loading ? 'Creando tu cuenta…' : 'Crear mi cuenta y unirme'}
       </Button>
     </form>

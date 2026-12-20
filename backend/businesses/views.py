@@ -238,13 +238,25 @@ def professional_detail(request, pk):
 # --- Invitations: the owner's side -------------------------------------------------------
 
 
+class InvitationSendThrottle(SimpleRateThrottle):
+    """Each sent invitation is an email from our domain: an owner can't send hundreds."""
+
+    scope = 'invitations_sent'
+
+    def get_cache_key(self, request, view):
+        if request.method != 'POST':
+            return None
+        return self.cache_format % {'scope': self.scope, 'ident': request.user.pk}
+
+
 @api_view(['GET', 'POST'])
 @permission_classes([IsAuthenticated])
+@throttle_classes([InvitationSendThrottle])
 @business_view()
 def invitations(request):
     business = request.business
     if request.method == 'GET':
-        pending = invites.open_invitations(business).order_by('-created_at')
+        pending = invites.waiting_invitations(business).order_by('-created_at')
         return Response(InvitationSerializer(pending, many=True).data)
 
     if not isinstance(request.data, dict):
@@ -253,6 +265,12 @@ def invitations(request):
     if not serializer.is_valid():
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
     email = serializer.validated_data['email'].lower()
+    if not email.isascii():
+        # Accounts can't use these letters, so the invitation could never be accepted
+        return Response(
+            {'email': ['Escribe el correo sin tildes ni letras especiales.']},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
     if business.professionals.filter(user__email__iexact=email, is_active=True).exists():
         return Response(
             {'error': 'Esta persona ya está en tu equipo.'}, status=status.HTTP_400_BAD_REQUEST
@@ -264,51 +282,56 @@ def invitations(request):
     return Response({**data, 'link': link}, status=status.HTTP_201_CREATED)
 
 
-def own_open_invitation(request, pk):
-    return invites.open_invitations(request.business).filter(pk=pk).first()
+ANSWERED = 'Esta invitación ya fue aceptada o cancelada.'
 
 
 @api_view(['DELETE'])
 @permission_classes([IsAuthenticated])
 @business_view()
 def invitation_detail(request, pk):
-    invitation = own_open_invitation(request, pk)
-    if invitation is None:
-        return Response({'error': 'No encontrado'}, status=status.HTTP_404_NOT_FOUND)
-    invites.cancel(invitation)
+    if not invites.cancel(request.business, pk):
+        return Response({'error': ANSWERED}, status=status.HTTP_404_NOT_FOUND)
     return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
+@throttle_classes([InvitationSendThrottle])
 @business_view()
 def invitation_resend(request, pk):
-    invitation = own_open_invitation(request, pk)
+    invitation, link = invites.resend(request.business, pk)
     if invitation is None:
-        return Response({'error': 'No encontrado'}, status=status.HTTP_404_NOT_FOUND)
-    link = invites.resend(invitation)
+        return Response({'error': ANSWERED}, status=status.HTTP_404_NOT_FOUND)
     return Response({**InvitationSerializer(invitation).data, 'link': link})
 
 
 # --- Invitations: the invited person's side (public, by token) ---------------------------
 
 
-class InvitationRateThrottle(SimpleRateThrottle):
-    """Per IP, logged in or not: guessing tokens or flooding sign-ups gets slowed down."""
-
-    scope = 'invitations'
+class PerIPThrottle(SimpleRateThrottle):
+    """Per IP, logged in or not. The IP comes from REMOTE_ADDR, or from X-Forwarded-For only
+    as far as NUM_PROXIES trusted proxies say, so a client can't make up a new one each time."""
 
     def get_cache_key(self, request, view):
         return self.cache_format % {'scope': self.scope, 'ident': self.get_ident(request)}
+
+
+class InvitationViewThrottle(PerIPThrottle):
+    scope = 'invitation_view'  # opening the link; reloads count, so it is generous
+
+
+class InvitationAcceptThrottle(PerIPThrottle):
+    scope = 'invitation_accept'  # creating accounts
 
 
 def invalid_link(token):
     return Response({'error': invites.not_valid_message(token)}, status=status.HTTP_404_NOT_FOUND)
 
 
+@never_cache
 @api_view(['GET'])
 @permission_classes([AllowAny])
-@throttle_classes([InvitationRateThrottle])
+@throttle_classes([InvitationViewThrottle])
 def invitation_public(request, token):
     invitation = invites.find(token)
     if invitation is None:
@@ -330,7 +353,7 @@ class LinkUsed(Exception):
 @never_cache
 @api_view(['POST'])
 @permission_classes([AllowAny])
-@throttle_classes([InvitationRateThrottle])
+@throttle_classes([InvitationAcceptThrottle])
 @parser_classes([JSONParser])
 def invitation_accept(request, token):
     invitation = invites.find(token)

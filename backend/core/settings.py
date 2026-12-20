@@ -159,7 +159,9 @@ SIMPLE_JWT = {
 }
 REFRESH_COOKIE_NAME = 'agenda_refresh'
 REFRESH_COOKIE_PATH = '/api/auth/'
-REFRESH_COOKIE_SECURE = not DEBUG  # local development runs on plain http
+# HTTPS only. Browsers accept Secure cookies on http://localhost, so local development
+# works too; set it to False only if your browser refuses (e.g. Safari on localhost).
+REFRESH_COOKIE_SECURE = config('REFRESH_COOKIE_SECURE', default=True, cast=bool)
 
 # CORS
 CORS_ALLOWED_ORIGINS = [

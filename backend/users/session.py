@@ -5,11 +5,18 @@ and a 30-day refresh token in a cookie that JavaScript cannot read.
 
 The cookie needs no CSRF token: it is SameSite=Strict and limited to /api/auth/, and the login
 only accepts JSON, which another website cannot send without CORS permission.
+
+The refresh token is replaced at most once a day, and each replacement is valid for 30 more
+days: someone who opens the app at least once a month stays logged in. Replacing it on every
+renewal would log people out whenever an answer gets lost (two quick reloads on a slow phone).
 """
 
 import datetime as dt
 
 from django.conf import settings
+from django.db import IntegrityError, transaction
+from django.utils.decorators import method_decorator
+from django.views.decorators.cache import never_cache
 from rest_framework import status
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.parsers import JSONParser
@@ -18,13 +25,13 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
 REFRESH_LIFETIME = settings.SIMPLE_JWT['REFRESH_TOKEN_LIFETIME']
-# Replacing the cookie on every renewal would log people out when the answer gets lost,
-# for example by reloading twice on a slow connection.
 REPLACE_AFTER = dt.timedelta(days=1)
+ENDED = 'Tu sesión terminó. Inicia sesión de nuevo.'
 
 
 def set_refresh_cookie(response, token):
@@ -45,6 +52,25 @@ def clear_refresh_cookie(response):
     )
 
 
+def session_ended(clear_cookie=True):
+    response = Response({'detail': ENDED}, status=status.HTTP_401_UNAUTHORIZED)
+    if clear_cookie:
+        clear_refresh_cookie(response)
+    return response
+
+
+def is_replaced(raw):
+    """A token another tab already swapped for a new one: the browser may now hold the new
+    cookie, so this answer must not delete it."""
+    try:
+        # Only to read its id and decide whether to keep the cookie; never trusted otherwise
+        jti = RefreshToken(raw, verify=False).get('jti')
+    except TokenError:
+        return False
+    return bool(jti) and BlacklistedToken.objects.filter(token__jti=jti).exists()
+
+
+@method_decorator(never_cache, name='dispatch')
 class LoginView(TokenObtainPairView):
     parser_classes = [JSONParser]
 
@@ -54,6 +80,7 @@ class LoginView(TokenObtainPairView):
         return response
 
 
+@method_decorator(never_cache, name='dispatch')
 class SessionView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
@@ -61,24 +88,30 @@ class SessionView(APIView):
 
 class RefreshView(SessionView):
     def post(self, request):
+        raw = request.COOKIES.get(settings.REFRESH_COOKIE_NAME)
+        if not raw:
+            return session_ended(clear_cookie=False)
         try:
-            token = RefreshToken(request.COOKIES.get(settings.REFRESH_COOKIE_NAME))
+            token = RefreshToken(raw)
             # Same checks as any request: the user exists, is active and kept their password
             user = JWTAuthentication().get_user(token)
         except (TokenError, AuthenticationFailed):
-            response = Response(
-                {'detail': 'Tu sesión terminó. Inicia sesión de nuevo.'},
-                status=status.HTTP_401_UNAUTHORIZED,
-            )
-            clear_refresh_cookie(response)
-            return response
+            return session_ended(clear_cookie=not is_replaced(raw))
 
         issued = dt.datetime.fromtimestamp(token['iat'], tz=dt.UTC)
         if dt.datetime.now(tz=dt.UTC) - issued < REPLACE_AFTER:
             return Response({'access': str(token.access_token)})
 
-        replacement = RefreshToken.for_user(user)
-        token.blacklist()
+        try:
+            with transaction.atomic():
+                # Two requests replacing the same token wait in line; the second sees it used
+                OutstandingToken.objects.select_for_update().filter(jti=token['jti']).first()
+                if BlacklistedToken.objects.filter(token__jti=token['jti']).exists():
+                    return session_ended(clear_cookie=False)
+                token.blacklist()
+                replacement = RefreshToken.for_user(user)
+        except IntegrityError:
+            return session_ended(clear_cookie=False)
         response = Response({'access': str(replacement.access_token)})
         set_refresh_cookie(response, replacement)
         return response
@@ -86,10 +119,12 @@ class RefreshView(SessionView):
 
 class LogoutView(SessionView):
     def post(self, request):
-        try:
-            RefreshToken(request.COOKIES.get(settings.REFRESH_COOKIE_NAME)).blacklist()
-        except TokenError:
-            pass  # Already expired or closed
+        raw = request.COOKIES.get(settings.REFRESH_COOKIE_NAME)
+        if raw:
+            try:
+                RefreshToken(raw).blacklist()
+            except TokenError:
+                pass  # Already expired or closed
         response = Response(status=status.HTTP_204_NO_CONTENT)
         clear_refresh_cookie(response)
         return response

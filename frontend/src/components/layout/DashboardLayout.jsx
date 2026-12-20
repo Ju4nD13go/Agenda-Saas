@@ -1,6 +1,7 @@
 import { Outlet, NavLink, useNavigate } from 'react-router-dom'
 import { Calendar, Scissors, Users, BarChart2, Settings, LogOut, Menu, X } from 'lucide-react'
 import { useState } from 'react'
+import toast from 'react-hot-toast'
 import { logOut } from '../../services/session'
 import { Button } from '../ui/button'
 import { Separator } from '../ui/separator'
@@ -20,10 +21,10 @@ export default function DashboardLayout() {
   const handleLogout = async () => {
     try {
       await logOut()
+      navigate('/login')
     } catch {
-      // Without internet the server can't be told, but this device is logged out anyway
+      toast.error('No pudimos cerrar tu sesión. Revisa tu internet e inténtalo de nuevo.')
     }
-    navigate('/login')
   }
 
   return (

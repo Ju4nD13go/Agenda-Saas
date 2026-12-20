@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { queryClient } from './lib/queryClient'
 import { Toaster } from 'react-hot-toast'
 import useAuthStore from './store/authStore'
 import { startSession } from './services/session'
@@ -21,18 +22,13 @@ import SettingsPage from './pages/dashboard/SettingsPage'
 // Public
 import BookingPage from './pages/public/BookingPage'
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      // Retry only connection or server problems: a 4xx answer will not change by asking again
-      retry: (failures, error) => !(error.response?.status < 500) && failures < 3,
-    },
-  },
-})
 
 function SessionGate({ children }) {
   const status = useAuthStore((state) => state.status)
-  if (status === 'checking') {
+  useEffect(() => {
+    if (status === 'idle') startSession()
+  }, [status])
+  if (status === 'idle' || status === 'checking') {
     return (
       <div className="min-h-screen flex items-center justify-center text-gray-500" role="status">
         Cargando...
@@ -63,11 +59,6 @@ function PublicRoute({ children }) {
 }
 
 export default function App() {
-  useEffect(() => {
-    // Clients booking on a public page have no account: no need to look for a session
-    if (!window.location.pathname.startsWith('/book/')) startSession()
-  }, [])
-
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>

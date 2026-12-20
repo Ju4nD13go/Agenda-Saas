@@ -6,6 +6,7 @@ import pytest
 from django.conf import settings
 from django.utils import timezone
 from rest_framework.test import APIClient
+from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
 from core.factories import UserFactory
@@ -143,8 +144,35 @@ def test_logout_really_ends_the_session(owner):
     assert owner.post(REFRESH).status_code == 401
 
 
-def test_logout_without_a_session_is_fine(api_client):
-    assert api_client.post(LOGOUT).status_code == 204
+@pytest.mark.parametrize('url', [LOGOUT, REFRESH])
+def test_requests_without_a_cookie_write_nothing(url, api_client):
+    """Anyone can call these: without a cookie they must not add rows to the database."""
+    assert api_client.post(url).status_code in (204, 401)
+    assert not OutstandingToken.objects.exists()
+    assert not BlacklistedToken.objects.exists()
+
+
+def test_the_database_never_keeps_the_token_itself(owner):
+    owner.post(LOGOUT)
+    assert OutstandingToken.objects.exists()
+    assert set(OutstandingToken.objects.values_list('token', flat=True)) == {''}
+
+
+def test_a_token_another_tab_replaced_does_not_delete_the_new_cookie(user, api_client):
+    old = token_issued(user, dt.timedelta(days=2))
+    api_client.cookies[COOKIE] = old
+    assert api_client.post(REFRESH).status_code == 200  # first tab gets the new cookie
+
+    second_tab = APIClient()
+    second_tab.cookies[COOKIE] = old
+    response = second_tab.post(REFRESH)
+    assert response.status_code == 401
+    assert COOKIE not in response.cookies  # the browser keeps the new cookie
+
+
+def test_session_answers_are_never_cached(owner):
+    for response in (owner.login_response, owner.post(REFRESH), owner.post(LOGOUT)):
+        assert 'no-store' in response['Cache-Control']
 
 
 def test_changing_the_password_ends_every_session(owner, user):

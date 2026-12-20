@@ -1,5 +1,13 @@
 # Cambios
 
+## Semana 3: cuentas y equipo (en curso)
+
+### Para desarrollo
+
+- Correos con el sistema de Django: en la consola durante el desarrollo y por Resend (SMTP) en producción. Sale SendGrid.
+- Tareas en segundo plano con Django 6 guardadas en PostgreSQL (`manage.py db_worker`). Salen Celery y Redis.
+- Recordatorios con `manage.py send_reminders`, para correr con cron.
+
 ## Semana 2: reservas confiables (en curso)
 
 ### Para los negocios

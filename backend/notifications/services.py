@@ -1,45 +1,41 @@
+import logging
 from zoneinfo import ZoneInfo
 
-from decouple import config
+from django.core.mail import EmailMultiAlternatives
 from django.utils import timezone
-from django.utils.html import format_html, format_html_join
-from sendgrid import SendGridAPIClient
-from sendgrid.helpers.mail import Mail
+from django.utils.html import format_html, format_html_join, strip_tags
 
 from core.formatting import format_time
 
 from .models import Notification
 
+logger = logging.getLogger(__name__)
+
 
 def send_email(to_email, subject, html_content, appointment, notification_type):
+    """Send one email and record the attempt; never raises, so a mail problem can't break a
+    booking. Locally emails print in the console; in production they go through Resend."""
     if not to_email:
         return False
 
     notification = Notification.objects.create(
         appointment=appointment, type=notification_type, channel='email', status='pending'
     )
-
+    message = EmailMultiAlternatives(subject=subject, body=strip_tags(html_content), to=[to_email])
+    message.attach_alternative(html_content, 'text/html')
     try:
-        message = Mail(
-            from_email=config('DEFAULT_FROM_EMAIL', default='noreply@agendasaas.com'),
-            to_emails=to_email,
-            subject=subject,
-            html_content=html_content,
-        )
-
-        sg = SendGridAPIClient(config('SENDGRID_API_KEY'))
-        sg.send(message)
-
-        notification.status = 'sent'
-        notification.sent_at = timezone.now()
-        notification.save()
-        return True
-
-    except Exception as e:
+        message.send()
+    except Exception as error:
+        logger.exception('Email %s for appointment %s failed', notification_type, appointment.pk)
         notification.status = 'failed'
-        notification.error_message = str(e)
+        notification.error_message = str(error)
         notification.save()
         return False
+
+    notification.status = 'sent'
+    notification.sent_at = timezone.now()
+    notification.save()
+    return True
 
 
 def one_line(text):

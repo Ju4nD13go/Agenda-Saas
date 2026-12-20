@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -9,10 +10,22 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
 from businesses.models import Business, Professional, Service
+from notifications.tasks import send_booking_confirmation
 
 from .models import Appointment, Schedule
 from .serializers import AppointmentSerializer, ScheduleSerializer, TimeBlockSerializer
 from .services.availability import TAKEN, BookingError, book, free_slots, is_overlap
+
+logger = logging.getLogger(__name__)
+
+
+def notify_owner(appointment):
+    """Queue the owner's email; the booking is already saved, so a problem here only logs."""
+    try:
+        send_booking_confirmation.enqueue(appointment.pk)
+    except Exception:
+        logger.exception('Could not queue the confirmation for appointment %s', appointment.pk)
+
 
 BAD_DATE = 'Revisa la fecha: debe tener el formato AAAA-MM-DD, por ejemplo 2027-01-15.'
 
@@ -219,13 +232,7 @@ def create_appointment(request, business_slug):
     except BookingError as error:
         return Response({'error': str(error)}, status=status.HTTP_400_BAD_REQUEST)
 
-    # Enviar notificación al dueño del negocio
-    try:
-        from notifications.services import send_confirmation
-
-        send_confirmation(appointment)
-    except Exception:
-        pass
+    notify_owner(appointment)
 
     serializer = AppointmentSerializer(appointment)
     return Response(serializer.data, status=status.HTTP_201_CREATED)
@@ -347,13 +354,7 @@ def manual_appointment(request):
     except BookingError as error:
         return Response({'error': str(error)}, status=status.HTTP_400_BAD_REQUEST)
 
-    # Enviar notificación al dueño del negocio
-    try:
-        from notifications.services import send_confirmation
-
-        send_confirmation(appointment)
-    except Exception:
-        pass
+    notify_owner(appointment)
 
     serializer = AppointmentSerializer(appointment)
     return Response(serializer.data, status=status.HTTP_201_CREATED)

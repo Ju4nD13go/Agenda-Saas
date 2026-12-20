@@ -12,10 +12,8 @@ dependencies = [
     "python-decouple>=3.8",
     # IANA time zones for zoneinfo (Windows has no system tz database)
     "tzdata>=2024.1",
-    # Background tasks and email until the Django tasks + Resend migration (week 3)
-    "celery>=5.4.0",
-    "redis>=5.2.0",
-    "sendgrid>=6.11.0",
+    # Background tasks stored in PostgreSQL (Django 6 tasks); no Redis needed
+    "django-tasks-db>=0.13.0",
 ]
 
 [dependency-groups]

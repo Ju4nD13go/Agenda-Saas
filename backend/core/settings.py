@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     'django.contrib.postgres',
     # Third party
     'rest_framework',
+    'django_tasks_db',
     'corsheaders',
     # Project apps
     'users',
@@ -167,7 +168,19 @@ CORS_ALLOWED_ORIGINS = [
     config('FRONTEND_URL', default='http://localhost:5173'),
 ]
 
-# Celery
-CELERY_BROKER_URL = config('CELERY_BROKER_URL', default='redis://localhost:6379/0')
-CELERY_RESULT_BACKEND = config('CELERY_RESULT_BACKEND', default='redis://localhost:6379/1')
-CELERY_TIMEZONE = 'America/Bogota'
+# Background tasks: stored in PostgreSQL, run by `manage.py db_worker`
+TASKS = {'default': {'BACKEND': 'django_tasks_db.DatabaseBackend'}}
+
+# Email: printed in the console unless a Resend key is set (Resend over SMTP)
+DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='Agenda <no-responder@localhost>')
+RESEND_API_KEY = config('RESEND_API_KEY', default='')
+if RESEND_API_KEY:
+    EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+    EMAIL_HOST = 'smtp.resend.com'
+    EMAIL_PORT = 465
+    EMAIL_USE_SSL = True
+    EMAIL_HOST_USER = 'resend'
+    EMAIL_HOST_PASSWORD = RESEND_API_KEY
+    EMAIL_TIMEOUT = 10
+else:
+    EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'

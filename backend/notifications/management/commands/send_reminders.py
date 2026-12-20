@@ -9,4 +9,4 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         for hours in (24, 1):
             sent = send_due_reminders(hours)
-            self.stdout.write(f'{sent} recordatorios de {hours} h enviados')
+            self.stdout.write(f'{sent} reminders sent ({hours} h before)')

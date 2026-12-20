@@ -14,6 +14,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from decouple import config
+from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -182,5 +183,9 @@ if RESEND_API_KEY:
     EMAIL_HOST_USER = 'resend'
     EMAIL_HOST_PASSWORD = RESEND_API_KEY
     EMAIL_TIMEOUT = 10
+    if DEFAULT_FROM_EMAIL.endswith('@localhost>'):
+        raise ImproperlyConfigured(
+            'With RESEND_API_KEY set, DEFAULT_FROM_EMAIL must use a domain verified in Resend.'
+        )
 else:
     EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'

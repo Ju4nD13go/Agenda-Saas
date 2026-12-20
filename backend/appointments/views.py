@@ -20,11 +20,16 @@ logger = logging.getLogger(__name__)
 
 
 def notify_owner(appointment):
-    """Queue the owner's email; the booking is already saved, so a problem here only logs."""
-    try:
-        send_booking_confirmation.enqueue(appointment.pk)
-    except Exception:
-        logger.exception('Could not queue the confirmation for appointment %s', appointment.pk)
+    """Queue the owner's email once the booking is committed, so the worker always finds it.
+    A problem here only logs: the booking is already saved."""
+
+    def enqueue():
+        try:
+            send_booking_confirmation.enqueue(appointment.pk)
+        except Exception:
+            logger.exception('Could not queue the confirmation for appointment %s', appointment.pk)
+
+    transaction.on_commit(enqueue)
 
 
 BAD_DATE = 'Revisa la fecha: debe tener el formato AAAA-MM-DD, por ejemplo 2027-01-15.'

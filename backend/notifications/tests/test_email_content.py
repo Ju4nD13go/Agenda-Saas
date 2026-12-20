@@ -88,7 +88,9 @@ def test_midnight_and_noon(hour, expected):
     assert expected in sent_mail(send_confirmation, make_appointment(hour=hour))['html_content']
 
 
-def test_owner_is_notified_even_if_the_name_is_not_text(api_client, mailoutbox):
+def test_owner_is_notified_even_if_the_name_is_not_text(
+    api_client, mailoutbox, django_capture_on_commit_callbacks
+):
     """Email problems never surface to the visitor, so a crash here would go unnoticed."""
     professional = ProfessionalFactory()
     service = ServiceFactory(business=professional.business)
@@ -96,17 +98,18 @@ def test_owner_is_notified_even_if_the_name_is_not_text(api_client, mailoutbox):
     tomorrow = timezone.localdate() + dt.timedelta(days=1)
     ScheduleFactory(professional=professional, day_of_week=tomorrow.weekday())
 
-    response = api_client.post(
-        f'/api/appointments/public/{professional.business.slug}/book/',
-        {
-            'professional_id': professional.pk,
-            'service_id': service.pk,
-            'start_datetime': f'{tomorrow.isoformat()}T10:00:00',
-            'client_name': 123,
-            'client_phone': 3001234567,
-        },
-        format='json',
-    )
+    with django_capture_on_commit_callbacks(execute=True):
+        response = api_client.post(
+            f'/api/appointments/public/{professional.business.slug}/book/',
+            {
+                'professional_id': professional.pk,
+                'service_id': service.pk,
+                'start_datetime': f'{tomorrow.isoformat()}T10:00:00',
+                'client_name': 123,
+                'client_phone': 3001234567,
+            },
+            format='json',
+        )
 
     assert response.status_code == 201
     assert len(mailoutbox) == 1
@@ -128,4 +131,12 @@ def test_failed_email_is_recorded_and_does_not_raise(monkeypatch):
     assert send_confirmation(make_appointment()) is False
     notification = Notification.objects.get()
     assert notification.status == 'failed'
-    assert 'Resend no responde' in notification.error_message
+    assert notification.error_message == 'ConnectionError'  # no raw SMTP text: it can hold emails
+
+
+@SENDERS
+def test_plain_text_version_reads_line_by_line(send):
+    text = sent_mail(send, make_appointment())['text']
+    assert 'Cliente: Carlos Ruiz\n' in text
+    assert 'Teléfono: 3001234567\n' in text
+    assert 'Hora: 3:00 p. m.' in text

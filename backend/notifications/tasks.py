@@ -13,7 +13,13 @@ from .services import send_confirmation
 
 @task
 def send_booking_confirmation(appointment_id):
-    appointment = Appointment.objects.select_related(
-        'business__owner', 'service', 'professional__user'
-    ).get(pk=appointment_id)
+    appointment = (
+        Appointment.objects.select_related('business__owner', 'service', 'professional__user')
+        .filter(pk=appointment_id)
+        .first()
+    )
+    if appointment is None:  # deleted after it was queued: nothing to tell
+        return
+    if appointment.notifications.filter(type='confirmation', status='sent').exists():
+        return  # already sent (the task ran twice)
     send_confirmation(appointment)

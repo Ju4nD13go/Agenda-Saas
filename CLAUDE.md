@@ -103,6 +103,7 @@ npm run lint && npm run test && npm run build
 - Slug de negocio duplicado da 500; `Business.objects.get(owner=...)` falla con dos negocios.
 - Los cambios de estado de una cita todavía no quedan en un registro de auditoría (regla 6).
 - El cliente final no recibe ninguna notificación.
+- Un correo de nueva cita que falla (Resend caído) queda como `failed` y no se reintenta solo.
 - Los tokens de sesión se guardan en `localStorage` (issue #12).
 - El frontend no tiene pruebas y tiene 5 páginas vacías.
 - Un dueño puede agregar como profesional a cualquier persona con cuenta, sin que ella acepte (invitaciones en la semana 3).

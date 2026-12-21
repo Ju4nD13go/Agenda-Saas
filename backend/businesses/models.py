@@ -83,3 +83,32 @@ class Membership(models.Model):
 
     def __str__(self):
         return f'{self.user} - {self.business} ({self.get_role_display()})'
+
+
+class Invitation(models.Model):
+    """An owner invites someone by email; they join the team only by opening the link.
+
+    Only a hash of the link's token is stored: whoever reads the database can't use it.
+    """
+
+    business = models.ForeignKey(Business, on_delete=models.CASCADE, related_name='invitations')
+    email = models.EmailField()
+    token_hash = models.CharField(max_length=64, unique=True)
+    services = models.ManyToManyField(Service, blank=True, related_name='+')
+    invited_by = models.ForeignKey(User, on_delete=models.CASCADE, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    accepted_at = models.DateTimeField(null=True, blank=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['business', 'email'],
+                condition=models.Q(accepted_at__isnull=True, cancelled_at__isnull=True),
+                name='one_open_invitation_per_email',
+            )
+        ]
+
+    def __str__(self):
+        return f'{self.email} → {self.business}'

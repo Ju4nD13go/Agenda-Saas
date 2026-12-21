@@ -12,6 +12,10 @@
 - Servicios, Profesionales, Reportes y Configuración quedan solo para el dueño.
 - El panel muestra el nombre del negocio debajo del título.
 - Si ya tienes un negocio e intentas crear otro, ves un mensaje claro en vez de un error.
+- Nueva página "Tu equipo": invitas a un profesional con su correo y le llega un enlace. También puedes mandárselo por WhatsApp o copiarlo. El enlace sirve 7 días y una sola vez.
+- Quien recibe la invitación crea su cuenta desde el enlace (o inicia sesión si ya tiene una) y entra directo a "Mi agenda".
+- Si una invitación vence sin respuesta, "Tu equipo" lo avisa y puedes enviarla de nuevo con un clic.
+- "Yo también atiendo clientes": el dueño se suma como profesional con un clic.
 
 ### Seguridad
 
@@ -19,6 +23,7 @@
 - Cerrar sesión la anula de verdad en el servidor, y cambiar la contraseña cierra todas las sesiones abiertas.
 - La base de datos guarda solo el identificador de cada sesión, nunca la llave completa.
 - Un profesional no puede ver ni cambiar las citas de sus compañeros ni los datos de otro negocio. Si el dueño lo desactiva, pierde el acceso al panel.
+- Nadie entra a un equipo sin aceptar: el dueño ya no puede agregar directamente a otra persona. Del enlace solo se guarda una huella (hash), y la página pública de la invitación tiene un límite de intentos.
 
 ### Para desarrollo
 

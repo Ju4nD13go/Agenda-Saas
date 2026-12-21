@@ -47,17 +47,6 @@ def test_staff_cannot_create_a_business():
     assert response.status_code == 400
 
 
-def test_adding_a_professional_makes_them_staff():
-    business = BusinessFactory()
-    newcomer = UserFactory()
-    response = client_for(business.owner).post(
-        '/api/businesses/me/professionals/', {'email': newcomer.email}, format='json'
-    )
-    assert response.status_code == 201
-    membership = Membership.objects.get(user=newcomer)
-    assert (membership.business, membership.role) == (business, 'staff')
-
-
 def test_the_owner_of_another_business_cannot_be_added():
     mine, theirs = BusinessFactory(), BusinessFactory()
     response = client_for(mine.owner).post(

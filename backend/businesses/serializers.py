@@ -2,7 +2,7 @@ from django.db import transaction
 from django.utils.text import slugify
 from rest_framework import serializers
 
-from .models import Business, Membership, Professional, Service
+from .models import Business, Invitation, Membership, Professional, Service
 
 
 class BusinessSerializer(serializers.ModelSerializer):
@@ -113,3 +113,41 @@ class PublicProfessionalSerializer(serializers.ModelSerializer):
 
     def get_full_name(self, obj):
         return obj.user.get_full_name() or 'Profesional'
+
+
+BAD_EMAIL = 'Escribe un correo completo, como nombre@gmail.com.'
+
+
+class InvitationSerializer(serializers.ModelSerializer):
+    email = serializers.EmailField(
+        error_messages={
+            'invalid': BAD_EMAIL,
+            'blank': BAD_EMAIL,
+            'null': BAD_EMAIL,
+            'required': BAD_EMAIL,
+        }
+    )
+    services = ServiceSerializer(many=True, read_only=True)
+    service_ids = serializers.PrimaryKeyRelatedField(
+        many=True,
+        queryset=Service.objects.none(),
+        write_only=True,
+        required=False,
+        source='services',
+        error_messages={
+            'does_not_exist': 'Ese servicio no existe o está desactivado en tu negocio.'
+        },
+    )
+
+    class Meta:
+        model = Invitation
+        fields = ('id', 'email', 'services', 'service_ids', 'created_at', 'expires_at')
+        read_only_fields = ('created_at', 'expires_at')
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        business = self.context.get('business')
+        if business is not None:
+            self.fields['service_ids'].child_relation.queryset = business.services.filter(
+                is_active=True
+            )

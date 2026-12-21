@@ -150,6 +150,15 @@ REST_FRAMEWORK = {
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ),
     'DEFAULT_PERMISSION_CLASSES': ('rest_framework.permissions.IsAuthenticated',),
+    # Only for the views that opt in (the rest comes in PR F)
+    'DEFAULT_THROTTLE_RATES': {
+        'invitation_view': '60/hour',  # per IP
+        'invitation_accept': '20/hour',  # per IP
+        'invitations_sent': '30/day',  # per owner: invitations and resends are emails
+    },
+    # Proxies in front of Django that set X-Forwarded-For (0 = use the connection's IP).
+    # Set it to the real number in production, or rate limits can be dodged or shared.
+    'NUM_PROXIES': config('NUM_PROXIES', default=0, cast=int),
 }
 
 # Session: see users/session.py
@@ -166,9 +175,9 @@ REFRESH_COOKIE_PATH = '/api/auth/'
 REFRESH_COOKIE_SECURE = config('REFRESH_COOKIE_SECURE', default=True, cast=bool)
 
 # CORS
-CORS_ALLOWED_ORIGINS = [
-    config('FRONTEND_URL', default='http://localhost:5173'),
-]
+# Where the web app lives: CORS and the links sent by email (invitations)
+FRONTEND_URL = config('FRONTEND_URL', default='http://localhost:5173').rstrip('/')
+CORS_ALLOWED_ORIGINS = [FRONTEND_URL]
 
 # Background tasks: stored in PostgreSQL, run by `manage.py db_worker`
 TASKS = {'default': {'BACKEND': 'django_tasks_db.DatabaseBackend'}}

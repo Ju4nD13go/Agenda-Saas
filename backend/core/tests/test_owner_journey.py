@@ -45,7 +45,7 @@ def test_owner_sets_up_business_receives_booking_and_sees_report():
 
     invitation = owner.post(
         '/api/businesses/me/invitations/',
-        {'email': 'pedro@example.com', 'service_ids': [service.data['id']]},
+        {'name': 'Pedro', 'email': 'pedro@example.com', 'service_ids': [service.data['id']]},
         format='json',
     )
     assert invitation.status_code == 201

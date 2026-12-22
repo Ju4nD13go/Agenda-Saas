@@ -87,6 +87,8 @@ export function beginSession(access) {
   // Whoever used this device before must not leave their account details behind
   queryClient.clear()
   useAuthStore.getState().setSession(access)
+  // Other tabs may show someone else's data; the cookie now belongs to this account
+  otherTabs?.postMessage('logged-out')
 }
 
 /**

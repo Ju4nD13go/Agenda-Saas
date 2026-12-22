@@ -14,3 +14,17 @@ def email_really_goes_out(app_configs, **kwargs):
             id='notifications.E001',
         )
     ]
+
+
+@register(Tags.security, deploy=True)
+def links_use_https(app_configs, **kwargs):
+    """Emailed links open a session (new password): they must never travel in the clear."""
+    if settings.FRONTEND_URL.startswith('https://'):
+        return []
+    return [
+        Error(
+            'FRONTEND_URL does not start with https://: emailed links would travel unencrypted.',
+            hint='Set FRONTEND_URL to the https:// address of the web app.',
+            id='notifications.E002',
+        )
+    ]

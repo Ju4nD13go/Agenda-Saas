@@ -162,7 +162,9 @@ REST_FRAMEWORK = {
         'password_forgot_email': '3/hour',  # per email: nobody floods someone's inbox
         'password_reset': '20/hour',  # per IP: using the link
         'email_confirm': '30/hour',  # per IP: opening the confirmation link
-        'email_confirm_resend': '5/hour',  # per account: "Enviar de nuevo"
+        'email_confirm_resend': '5/hour',  # per account: "Enviarme el correo otra vez"
+        'email_confirm_resend_day': '10/day',  # per account: the address isn't confirmed
+        'register': '5/hour',  # per IP: each sign-up sends an email
     },
     # Proxies in front of Django that set X-Forwarded-For (0 = use the connection's IP).
     # Set it to the real number in production, or rate limits can be dodged or shared.

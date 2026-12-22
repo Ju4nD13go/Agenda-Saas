@@ -11,7 +11,7 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from businesses.models import Invitation
-from core.factories import BusinessFactory
+from core.factories import BusinessFactory, UserFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -139,6 +139,31 @@ def test_sending_again_has_a_limit(ana, mailoutbox):
     client = logged_in(ana)
     codes = [client.post(RESEND).status_code for _ in range(6)]
     assert codes == [200] * 5 + [429]
+
+
+def test_sending_again_also_has_a_daily_limit(ana, mailoutbox, monkeypatch):
+    from users.views import ConfirmEmailResendDailyThrottle, ConfirmEmailResendThrottle
+
+    monkeypatch.setattr(
+        ConfirmEmailResendThrottle, 'THROTTLE_RATES', {'email_confirm_resend': '100/hour'}
+    )
+    monkeypatch.setattr(
+        ConfirmEmailResendDailyThrottle, 'THROTTLE_RATES', {'email_confirm_resend_day': '2/day'}
+    )
+    client = logged_in(ana)
+    assert [client.post(RESEND).status_code for _ in range(3)] == [200, 200, 429]
+
+
+def test_a_link_changed_to_point_at_another_account_does_nothing(ana, mailoutbox):
+    other = UserFactory(email='bruno@example.com')
+    data, timestamp, signature = token_in(mailoutbox[0]).split(':')
+    forged = signing.b64_encode(
+        signing.b64_decode(data.encode()).replace(b'"u":%d' % ana.pk, b'"u":%d' % other.pk)
+    ).decode()
+
+    assert confirm(f'{forged}:{timestamp}:{signature}').status_code == 400
+    other.refresh_from_db()
+    assert other.email_verified_at is None
 
 
 def test_nothing_is_sent_again_once_confirmed(ana, mailoutbox):

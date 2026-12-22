@@ -43,8 +43,8 @@ export default function ConfirmEmailPage() {
 
   if (confirm.isSuccess) {
     return (
-      <Frame title="¡Listo! Tu correo está confirmado" action={goToAgenda('Ir a mi agenda')}>
-        Ahora te llegan los avisos de tus citas y puedes recuperar tu clave si la olvidas.
+      <Frame title="¡Listo! Tu correo está confirmado" action={goToAgenda('Ir a mi cuenta')}>
+        Ahora te llegan los avisos de tus citas y puedes recuperar tu contraseña si la olvidas.
       </Frame>
     )
   }
@@ -74,8 +74,8 @@ export default function ConfirmEmailPage() {
     }
     return (
       <Frame title="Este enlace ya no sirve" action={goToAgenda('Entrar a mi cuenta')}>
-        Los enlaces para confirmar el correo sirven 3 días. Entra a tu cuenta y pulsa «Enviar de
-        nuevo» en el aviso de arriba para recibir uno nuevo.
+        El enlace vence a los 3 días. Entra a tu cuenta y, en el aviso amarillo de arriba, toca
+        «Enviarme el correo otra vez» para recibir uno nuevo.
       </Frame>
     )
   }

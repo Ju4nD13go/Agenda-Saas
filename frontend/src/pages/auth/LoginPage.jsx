@@ -86,7 +86,7 @@ export default function LoginPage() {
                 <Link
                   to="/recuperar-clave"
                   state={{ email: email?.trim() ?? '' }}
-                  className="py-2 text-sm font-semibold text-blue-600 hover:underline"
+                  className="inline-flex min-h-11 items-center text-sm font-semibold text-blue-600 hover:underline"
                 >
                   ¿Olvidaste tu contraseña?
                 </Link>

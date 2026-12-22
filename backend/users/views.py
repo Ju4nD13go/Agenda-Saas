@@ -1,8 +1,7 @@
-import hashlib
-
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 from django.views.decorators.cache import never_cache
 from rest_framework import serializers, status
 from rest_framework.decorators import (
@@ -26,8 +25,16 @@ from .serializers import RegisterSerializer
 from .session import set_refresh_cookie
 
 
+class RegisterThrottle(PerIPThrottle):
+    """Each sign-up emails the address it was given: nobody can use it to flood an inbox.
+    Cloudflare Turnstile comes in PR F."""
+
+    scope = 'register'
+
+
 @api_view(['POST'])
 @permission_classes([AllowAny])
+@throttle_classes([RegisterThrottle])
 def register(request):
     serializer = RegisterSerializer(data=request.data)
     if serializer.is_valid():
@@ -61,7 +68,9 @@ def me(request):
 # --- Forgotten password ------------------------------------------------------------------
 
 LINK_EXPIRED = 'Este enlace ya no sirve. Pide uno nuevo.'
-LINK_SENT = 'Si hay una cuenta con ese correo, te enviamos un enlace para crear una clave nueva.'
+LINK_SENT = (
+    'Si hay una cuenta con ese correo, te enviamos un enlace para crear una contraseña nueva.'
+)
 
 
 class EmailField(serializers.Serializer):
@@ -73,6 +82,13 @@ class EmailField(serializers.Serializer):
             'required': 'Escribe tu correo.',
         },
     )
+
+    def validate_email(self, value):
+        if not value.isascii():
+            # Lookalike letters (ı, ſ) match a real address in the database but would count
+            # as a different email for the per-email limit
+            raise serializers.ValidationError('Escribe el correo sin tildes ni letras especiales.')
+        return value.lower()
 
 
 class PasswordForgotThrottle(PerIPThrottle):
@@ -86,9 +102,10 @@ class PasswordForgotEmailThrottle(PerIPThrottle):
 
     def get_cache_key(self, request, view):
         email = request.data.get('email') if isinstance(request.data, dict) else None
-        if not isinstance(email, str) or not email.strip():
-            return None
-        ident = hashlib.sha256(email.strip().lower().encode()).hexdigest()
+        if not isinstance(email, str) or not email.strip() or not email.isascii():
+            return None  # the view refuses it anyway
+        # Keyed by SECRET_KEY: the cache never holds anything that leads back to the email
+        ident = salted_hmac('throttle.password_forgot', email.strip().lower()).hexdigest()
         return self.cache_format % {'scope': self.scope, 'ident': ident}
 
 
@@ -128,7 +145,7 @@ def password_reset(request):
     password = data.get('password')
     if not isinstance(password, str) or not password:
         return Response(
-            {'password': ['Escribe tu clave nueva.']}, status=status.HTTP_400_BAD_REQUEST
+            {'password': ['Escribe tu contraseña nueva.']}, status=status.HTTP_400_BAD_REQUEST
         )
     try:
         validate_password(password, user=user)
@@ -160,6 +177,12 @@ class ConfirmEmailResendThrottle(PerUserThrottle):
     scope = 'email_confirm_resend'
 
 
+class ConfirmEmailResendDailyThrottle(PerUserThrottle):
+    """The address isn't confirmed yet, so it may not be theirs: a daily cap too."""
+
+    scope = 'email_confirm_resend_day'
+
+
 @never_cache
 @api_view(['POST'])
 @permission_classes([AllowAny])  # the link may be opened on a phone with no session
@@ -183,7 +206,7 @@ def confirm_email(request):
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
-@throttle_classes([ConfirmEmailResendThrottle])
+@throttle_classes([ConfirmEmailResendThrottle, ConfirmEmailResendDailyThrottle])
 def confirm_email_resend(request):
     if request.user.email_verified_at is not None:
         return Response({'message': ALREADY_CONFIRMED})

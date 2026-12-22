@@ -144,7 +144,8 @@ function AccountState({ me, isError, retry }) {
 function EmailReminder({ email }) {
   const resend = useMutation({
     mutationFn: () => api.post('/users/me/confirm-email/resend/'),
-    onSuccess: () => toast.success('Listo. Te enviamos el correo otra vez.'),
+    onSuccess: () =>
+      toast.success('Listo, te lo enviamos otra vez. Si no lo ves, mira en la carpeta de spam.'),
     onError: (error) =>
       toast.error(
         !error.response
@@ -161,9 +162,8 @@ function EmailReminder({ email }) {
       className="mb-6 max-w-2xl space-y-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-900"
     >
       <p>
-        <strong>Confirma tu correo.</strong> Te enviamos un enlace a{' '}
-        <span className="break-all font-medium">{email}</span>. Así te llegan los avisos de tus
-        citas. ¿No lo ves? Revisa la carpeta de spam.
+        <strong>Confirma tu correo</strong> para recibir los avisos de tus citas. Te escribimos a{' '}
+        <span className="break-words font-medium">{email}</span>.
       </p>
       <Button
         variant="outline"
@@ -171,7 +171,11 @@ function EmailReminder({ email }) {
         onClick={() => resend.mutate()}
         disabled={resend.isPending || resend.isSuccess}
       >
-        {resend.isPending ? 'Enviando…' : resend.isSuccess ? 'Enviado' : 'Enviar de nuevo'}
+        {resend.isPending
+          ? 'Enviando…'
+          : resend.isSuccess
+            ? 'Enviado, revisa tu correo'
+            : 'Enviarme el correo otra vez'}
       </Button>
     </section>
   )

@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -19,11 +19,21 @@ const schema = z.object({
   }),
 })
 
+// The emailed link carries uid/token after the # (browsers never send it to a server).
+// Once read, they live in the history state, so a reload still works.
+function linkFrom(location) {
+  if (location.state?.link) return location.state.link
+  const [uid, token, ...rest] = location.hash.slice(1).split('/')
+  return uid && token && rest.length === 0 ? { uid, token } : null
+}
+
 export default function ResetPasswordPage() {
-  const { uid, token } = useParams()
+  const location = useLocation()
   const navigate = useNavigate()
+  const link = linkFrom(location)
   const [linkBroken, setLinkBroken] = useState(false)
   const [problem, setProblem] = useState('')
+  const brokenTitle = useRef(null)
 
   const {
     register,
@@ -34,12 +44,22 @@ export default function ResetPasswordPage() {
   } = useForm({ resolver: zodResolver(schema) })
   const password = useWatch({ control, name: 'password', defaultValue: '' })
 
+  // Take the key out of the address bar right away, so it isn't left on screen
+  useEffect(() => {
+    if (location.hash) navigate(location.pathname, { replace: true, state: { link } })
+  }, [location.hash, location.pathname, link, navigate])
+
+  // The screen changes in place: move the focus to its title so screen readers announce it
+  useEffect(() => {
+    if (linkBroken) brokenTitle.current?.focus()
+  }, [linkBroken])
+
   const onSubmit = async ({ password }) => {
     setProblem('')
     try {
-      const { data } = await api.post('/auth/password/reset/', { uid, token, password })
+      const { data } = await api.post('/auth/password/reset/', { ...link, password })
       beginSession(data.access)
-      toast.success('Listo, tu clave nueva quedó guardada.')
+      toast.success('Listo, tu contraseña nueva quedó guardada.')
       // replace: the link must not stay in the back button
       navigate('/dashboard', { replace: true })
     } catch (error) {
@@ -49,7 +69,10 @@ export default function ResetPasswordPage() {
       } else if (error.response.status === 429) {
         setProblem('Hiciste muchos intentos. Espera un rato e inténtalo de nuevo.')
       } else if (answer?.password) {
-        setError('password', { message: answer.password.join(' ') })
+        // The server's reason ("demasiado común", "parecida a tu nombre") plus what to do
+        setError('password', {
+          message: `${answer.password.join(' ')} Prueba con otra, por ejemplo una frase corta con números.`,
+        })
       } else if (answer?.error) {
         setLinkBroken(true)
       } else {
@@ -61,13 +84,19 @@ export default function ResetPasswordPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
       <Card className="w-full max-w-md">
-        {linkBroken ? (
+        {linkBroken || !link ? (
           <>
             <CardHeader>
-              <h1 className="text-2xl font-semibold text-gray-900">Este enlace ya no sirve</h1>
+              <h1
+                ref={brokenTitle}
+                tabIndex={-1}
+                className="text-2xl font-semibold text-gray-900 outline-none"
+              >
+                Este enlace ya no sirve
+              </h1>
               <CardDescription>
-                Los enlaces para crear una clave nueva sirven 1 hora y una sola vez. Pide uno nuevo
-                y usa el del correo más reciente.
+                Puede que haya pasado más de 1 hora o que ya lo hayas usado. Pide uno nuevo y abre
+                el último correo que te llegue.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -79,7 +108,7 @@ export default function ResetPasswordPage() {
         ) : (
           <>
             <CardHeader>
-              <h1 className="text-2xl font-semibold text-gray-900">Crea tu clave nueva</h1>
+              <h1 className="text-2xl font-semibold text-gray-900">Crea tu contraseña nueva</h1>
               <CardDescription>
                 Escríbela una vez. Al guardarla entras directo a tu cuenta.
               </CardDescription>

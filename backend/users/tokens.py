@@ -24,7 +24,8 @@ VERIFICATION_SALT = 'users.confirm-email'
 def password_reset_link(user):
     uid = urlsafe_base64_encode(force_bytes(user.pk))
     token = default_token_generator.make_token(user)
-    return f'{settings.FRONTEND_URL}/recuperar-clave/{uid}/{token}'
+    # After the #: browsers never send it to a server, so it stays out of hosting logs
+    return f'{settings.FRONTEND_URL}/recuperar-clave/nueva#{uid}/{token}'
 
 
 def user_from_password_link(uid, token):

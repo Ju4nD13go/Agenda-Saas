@@ -15,8 +15,10 @@ pytestmark = pytest.mark.django_db
 OLD = '-'.join(['tijeras', 'y', 'peine', '42'])
 NEW = '-'.join(['navaja', 'y', 'espuma', '77'])
 FORGOT, RESET = '/api/auth/password/forgot/', '/api/auth/password/reset/'
-LINK = re.compile(r'/recuperar-clave/(?P<uid>[\w-]+)/(?P<token>[\w-]+)')
-SAME_ANSWER = 'Si hay una cuenta con ese correo, te enviamos un enlace para crear una clave nueva.'
+LINK = re.compile(r'/recuperar-clave/nueva#(?P<uid>[\w-]+)/(?P<token>[\w-]+)')
+SAME_ANSWER = (
+    'Si hay una cuenta con ese correo, te enviamos un enlace para crear una contraseña nueva.'
+)
 
 
 @pytest.fixture
@@ -66,7 +68,7 @@ def test_the_email_brings_a_link_to_create_a_new_password(laura, mailoutbox):
     forgot('Laura@Example.com ')  # phone keyboards capitalize and add spaces
 
     message = mailoutbox[0]
-    assert 'clave' in message.subject.lower()
+    assert 'contraseña' in message.subject.lower()
     assert message.body.count(settings.FRONTEND_URL + '/recuperar-clave/') == 1
     assert 'html' in message.alternatives[0][1]
     assert '1 hora' in message.body
@@ -196,3 +198,65 @@ def test_using_links_has_a_limit_per_visitor(monkeypatch):
 def test_the_answers_are_never_cached(laura):
     assert 'no-cache' in forgot(laura.email)['Cache-Control']
     assert 'no-cache' in reset('x', 'y')['Cache-Control']
+
+
+def test_a_lost_email_marks_the_task_as_failed(laura, monkeypatch):
+    from notifications.tasks import EmailNotSent, send_password_reset_email
+
+    def resend_is_down(self, *args, **kwargs):
+        raise ConnectionError('smtp down')
+
+    monkeypatch.setattr('django.core.mail.EmailMultiAlternatives.send', resend_is_down)
+
+    assert forgot(laura.email).status_code == 200  # the person still gets the same answer
+    with pytest.raises(EmailNotSent) as failure:
+        send_password_reset_email.call(laura.pk)
+    assert 'recuperar-clave' not in str(failure.value)
+
+
+def test_lookalike_letters_cannot_dodge_the_limit_per_email(laura, mailoutbox):
+    # "ı" (dotless i) matches laura@ in the database, but would be a new email for the limit
+    response = forgot('laura@examplı.com')
+    assert response.status_code == 400
+    assert response.data['email'] == ['Escribe el correo sin tildes ni letras especiales.']
+    assert mailoutbox == []
+
+
+def test_one_account_link_never_opens_another(laura, mailoutbox):
+    from django.utils.encoding import force_bytes
+    from django.utils.http import urlsafe_base64_encode
+
+    other = UserFactory(email='bruno@example.com')
+    forgot(laura.email)
+    _, token = link_in(mailoutbox[0])
+
+    response = reset(urlsafe_base64_encode(force_bytes(other.pk)), token)
+
+    assert response.status_code == 400
+    assert log_in(laura.email, OLD).status_code == 200
+
+
+def test_signing_up_has_a_limit_per_visitor(monkeypatch):
+    from users.views import RegisterThrottle
+
+    monkeypatch.setattr(RegisterThrottle, 'THROTTLE_RATES', {'register': '2/hour'})
+    codes = [
+        APIClient()
+        .post(
+            '/api/users/register/',
+            {'email': f'n{n}@example.com', 'password': NEW, 'first_name': 'Ana'},
+            format='json',
+        )
+        .status_code
+        for n in range(3)
+    ]
+    assert codes == [201, 201, 429]
+
+
+def test_deploy_check_wants_https_links(settings):
+    from notifications.checks import links_use_https
+
+    settings.FRONTEND_URL = 'http://agenda.example.com'
+    assert [e.id for e in links_use_https(None)] == ['notifications.E002']
+    settings.FRONTEND_URL = 'https://agenda.example.com'
+    assert links_use_https(None) == []

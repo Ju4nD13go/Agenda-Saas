@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -16,15 +16,19 @@ const schema = z.object({
 function problemMessage(error) {
   if (!error.response) return 'No pudimos conectarnos. Revisa tu internet e inténtalo de nuevo.'
   if (error.response.status === 429) {
-    return 'Ya pediste varios enlaces. Espera un rato y revisa tu correo, también la carpeta de spam.'
+    return 'Pediste varios enlaces seguidos. Usa el del correo más reciente (mira también en spam) o espera hasta una hora para pedir otro.'
   }
-  return error.response.data?.email?.[0] ?? 'Tuvimos un problema de nuestro lado. Inténtalo de nuevo en unos minutos.'
+  return (
+    error.response.data?.email?.[0] ??
+    'Tuvimos un problema de nuestro lado. Inténtalo de nuevo en unos minutos.'
+  )
 }
 
 export default function ForgotPasswordPage() {
   const { state } = useLocation()
   const [sentTo, setSentTo] = useState(null)
   const [problem, setProblem] = useState('')
+  const title = useRef(null)
 
   const {
     register,
@@ -35,6 +39,13 @@ export default function ForgotPasswordPage() {
     // The login page passes along the email the person already typed
     defaultValues: { email: state?.email ?? '' },
   })
+
+  // The screen changes in place: move the focus to its title so screen readers announce it
+  const changed = useRef(false)
+  useEffect(() => {
+    if (changed.current) title.current?.focus()
+    changed.current = true
+  }, [sentTo])
 
   const onSubmit = async ({ email }) => {
     setProblem('')
@@ -52,31 +63,48 @@ export default function ForgotPasswordPage() {
         {sentTo ? (
           <>
             <CardHeader>
-              <h1 className="text-2xl font-semibold text-gray-900">Revisa tu correo</h1>
+              <h1
+                ref={title}
+                tabIndex={-1}
+                className="text-2xl font-semibold text-gray-900 outline-none"
+              >
+                Revisa tu correo
+              </h1>
               <CardDescription>
-                Si hay una cuenta con <strong className="break-all">{sentTo}</strong>, te llegará
-                un correo con un botón para crear tu clave nueva. El botón sirve durante 1 hora.
+                Te escribimos a <strong className="break-words">{sentTo}</strong>, si ese correo
+                tiene una cuenta. Abre el correo y toca el botón para crear tu contraseña nueva.
+                Sirve durante 1 hora.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <p className="text-sm text-gray-600">
-                ¿No te llegó en unos minutos? Revisa la carpeta de spam o correo no deseado.
+                ¿No te llegó en unos minutos? Mira en la carpeta de spam o correo no deseado.
               </p>
-              <Button asChild className="w-full min-h-11">
-                <Link to="/login">Volver a iniciar sesión</Link>
+              <Button
+                variant="outline"
+                className="w-full min-h-11"
+                onClick={() => setSentTo(null)}
+              >
+                ¿Escribiste mal el correo? Corrígelo
               </Button>
-              <Button variant="ghost" className="w-full min-h-11" onClick={() => setSentTo(null)}>
-                Escribir otro correo
+              <Button asChild variant="ghost" className="w-full min-h-11">
+                <Link to="/login">Volver a iniciar sesión</Link>
               </Button>
             </CardContent>
           </>
         ) : (
           <>
             <CardHeader>
-              <h1 className="text-2xl font-semibold text-gray-900">¿Olvidaste tu contraseña?</h1>
+              <h1
+                ref={title}
+                tabIndex={-1}
+                className="text-2xl font-semibold text-gray-900 outline-none"
+              >
+                ¿Olvidaste tu contraseña?
+              </h1>
               <CardDescription>
-                Escribe el correo con el que entras. Te enviaremos un enlace para crear una clave
-                nueva.
+                Escribe el correo con el que entras. Te enviaremos un enlace para crear una
+                contraseña nueva.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -86,6 +114,8 @@ export default function ForgotPasswordPage() {
                   <Input
                     id="email"
                     type="email"
+                    inputMode="email"
+                    autoCapitalize="none"
                     placeholder="nombre@gmail.com"
                     autoComplete="email"
                     aria-invalid={!!errors.email}
@@ -107,7 +137,10 @@ export default function ForgotPasswordPage() {
                 </Button>
                 <p className="text-center text-sm text-gray-600">
                   ¿Ya la recordaste?{' '}
-                  <Link to="/login" className="text-blue-600 hover:underline">
+                  <Link
+                    to="/login"
+                    className="inline-flex min-h-11 items-center text-blue-600 hover:underline"
+                  >
                     Inicia sesión
                   </Link>
                 </p>

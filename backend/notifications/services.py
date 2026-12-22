@@ -177,7 +177,8 @@ def send_link_email(to, subject, lines, button, link, closing, kind):
     try:
         message.send()
     except Exception as error:
-        logger.warning('%s email failed: %s', kind, type(error).__name__)
+        # error, not warning: without this email the person cannot get into their account
+        logger.error('%s email failed: %s', kind, type(error).__name__)
         return False
     return True
 
@@ -186,15 +187,15 @@ def send_password_reset(user, link):
     name = one_line(user.first_name, 30)
     return send_link_email(
         to=user.email,
-        subject='Crea tu clave nueva de Agenda',
+        subject='Crea tu contraseña nueva de Agenda',
         lines=[
             f'Hola{" " + name if name else ""}:',
-            'Alguien pidió una clave nueva para tu cuenta de Agenda. Si fuiste tú, usa este '
-            'botón. El enlace sirve durante 1 hora y una sola vez.',
+            'Alguien pidió una contraseña nueva para tu cuenta de Agenda. Si fuiste tú, usa '
+            'este botón. El enlace sirve durante 1 hora y una sola vez.',
         ],
         button='Crear contraseña nueva',
         link=link,
-        closing='Si no la pediste, ignora este correo: tu clave actual sigue igual.',
+        closing='Si no la pediste, ignora este correo: tu contraseña actual sigue igual.',
         kind='Password reset',
     )
 
@@ -207,7 +208,7 @@ def send_email_verification(user, link):
         lines=[
             f'Hola{" " + name if name else ""}:',
             'Confirma que este es tu correo. Así te llegan los avisos de tus citas y puedes '
-            'recuperar tu clave si la olvidas.',
+            'recuperar tu contraseña si la olvidas.',
         ],
         button='Confirmar mi correo',
         link=link,

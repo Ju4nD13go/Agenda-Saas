@@ -31,15 +31,20 @@ def send_booking_confirmation(appointment_id):
 # never stored in the task table.
 
 
+class EmailNotSent(Exception):
+    """Marks the task as failed, so a lost account email shows up in the admin. The message
+    never includes the link."""
+
+
 @task
 def send_password_reset_email(user_id):
     user = User.objects.filter(pk=user_id, is_active=True).first()
-    if user is not None:
-        send_password_reset(user, tokens.password_reset_link(user))
+    if user is not None and not send_password_reset(user, tokens.password_reset_link(user)):
+        raise EmailNotSent(f'Password reset email for user {user_id} was not sent')
 
 
 @task
 def send_verification_email(user_id):
     user = User.objects.filter(pk=user_id, is_active=True, email_verified_at=None).first()
-    if user is not None:
-        send_email_verification(user, tokens.verification_link(user))
+    if user is not None and not send_email_verification(user, tokens.verification_link(user)):
+        raise EmailNotSent(f'Verification email for user {user_id} was not sent')

@@ -26,7 +26,8 @@
 - La base de datos guarda solo el identificador de cada sesión, nunca la llave completa.
 - Un profesional no puede ver ni cambiar las citas de sus compañeros ni los datos de otro negocio. Si el dueño lo desactiva, pierde el acceso al panel.
 - Nadie entra a un equipo sin aceptar: el dueño ya no puede agregar directamente a otra persona. Del enlace solo se guarda una huella (hash), y la página pública de la invitación tiene un límite de intentos.
-- Recuperar la contraseña no revela si un correo tiene cuenta, tiene límite de intentos por visitante y por correo, y al cambiarla se cierran las demás sesiones. Los enlaces no se guardan en la base de datos.
+- Recuperar la contraseña no revela si un correo tiene cuenta, tiene límite de intentos por visitante y por correo, y al cambiarla se cierran las demás sesiones. Los enlaces no se guardan en la base de datos ni quedan en los registros del servidor (van después del `#`).
+- El registro tiene un límite de intentos por visitante, porque ahora cada cuenta nueva recibe un correo.
 
 ### Para desarrollo
 

@@ -155,7 +155,7 @@ def test_sending_again_also_has_a_daily_limit(ana, mailoutbox, monkeypatch):
 
 
 def test_a_link_changed_to_point_at_another_account_does_nothing(ana, mailoutbox):
-    other = UserFactory(email='bruno@example.com')
+    other = UserFactory(email='bruno@example.com', email_verified_at=None)
     data, timestamp, signature = token_in(mailoutbox[0]).split(':')
     forged = signing.b64_encode(
         signing.b64_decode(data.encode()).replace(b'"u":%d' % ana.pk, b'"u":%d' % other.pk)

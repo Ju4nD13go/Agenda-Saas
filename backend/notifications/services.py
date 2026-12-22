@@ -77,6 +77,14 @@ def appointment_table(appointment):
     )
 
 
+def owner_email(appointment):
+    """Where the owner's appointment emails go, or None until the owner confirms the address.
+    These emails carry client names and phones: a mistyped address would hand them to a
+    stranger (Ley 1581). The panel asks the owner to confirm it."""
+    owner = appointment.business.owner
+    return owner.email if owner.email_verified_at else None
+
+
 def send_confirmation(appointment):
     html_content = format_html(
         '<h2>Nueva cita agendada</h2>'
@@ -85,7 +93,7 @@ def send_confirmation(appointment):
         appointment_table(appointment),
     )
     return send_email(
-        to_email=appointment.business.owner.email,
+        to_email=owner_email(appointment),
         subject=f'Nueva cita agendada - {one_line(appointment.client_name)}',
         html_content=html_content,
         appointment=appointment,
@@ -105,7 +113,7 @@ def send_reminder(appointment, hours_before=24):
         appointment_table(appointment),
     )
     return send_email(
-        to_email=appointment.business.owner.email,
+        to_email=owner_email(appointment),
         subject=f'Recordatorio - Cita de {one_line(appointment.client_name)} {when}',
         html_content=html_content,
         appointment=appointment,

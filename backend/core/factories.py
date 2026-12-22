@@ -3,6 +3,7 @@
 import datetime as dt
 
 import factory
+from django.utils import timezone
 
 from appointments.models import Schedule
 from businesses.models import Business, Membership, Professional, Service
@@ -17,6 +18,8 @@ class UserFactory(factory.django.DjangoModelFactory):
     email = factory.Sequence(lambda n: f'user{n}@example.com')
     first_name = 'Ana'
     last_name = 'Pérez'
+    # Most tests are about accounts in use; sign-up tests start unconfirmed on their own
+    email_verified_at = factory.LazyFunction(timezone.now)
 
 
 class BusinessFactory(factory.django.DjangoModelFactory):

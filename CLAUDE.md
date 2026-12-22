@@ -109,4 +109,4 @@ npm run lint && npm run test && npm run build
 - No hay pantalla para crear el negocio: una cuenta nueva ve "Tu cuenta todavía no está en un negocio" hasta que exista el onboarding.
 - El acceso sale de `Membership`, pero los correos aún van a `Business.owner` (en el admin ya no se puede cambiar el dueño).
 - Un profesional desactivado en un negocio no puede ser profesional en otro (`Professional.user` es único); sí puede abrir su propio negocio.
-- Confirmar el correo no bloquea nada (decisión de la beta): un correo sin confirmar sigue recibiendo los avisos de citas.
+- Confirmar el correo no bloquea el panel (decisión de la beta), pero los correos de citas, que llevan datos de clientes, no salen hasta que el dueño lo confirme. Un dueño creado desde el admin debe pulsar "Enviarme el correo otra vez".

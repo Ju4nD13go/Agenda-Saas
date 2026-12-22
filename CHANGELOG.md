@@ -17,7 +17,7 @@
 - Si una invitación vence sin respuesta, "Tu equipo" lo avisa y puedes enviarla de nuevo con un clic.
 - "Yo también atiendo clientes": el dueño se suma como profesional con un clic.
 - "¿Olvidaste tu contraseña?" en el inicio de sesión: llega un correo con un enlace para crear una clave nueva (sirve 1 hora y una sola vez) y la persona entra directo a su cuenta.
-- Al crear una cuenta llega un correo para confirmar que el correo es real. Mientras tanto, el panel muestra un aviso con "Enviar de nuevo"; no se bloquea nada.
+- Al crear una cuenta llega un correo para confirmar que el correo es real. Mientras tanto, el panel muestra un aviso con "Enviarme el correo otra vez"; el panel funciona igual, pero los avisos de citas por correo (que llevan datos de los clientes) salen solo cuando el dueño confirma su correo.
 
 ### Seguridad
 

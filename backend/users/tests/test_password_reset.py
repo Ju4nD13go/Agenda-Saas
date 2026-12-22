@@ -23,7 +23,7 @@ SAME_ANSWER = (
 
 @pytest.fixture
 def laura():
-    user = UserFactory(email='laura@example.com', first_name='Laura')
+    user = UserFactory(email='laura@example.com', first_name='Laura', email_verified_at=None)
     user.set_password(OLD)
     user.save()
     return user

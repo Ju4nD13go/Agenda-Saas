@@ -82,6 +82,15 @@ export async function logIn(credentials) {
   useAuthStore.getState().setSession(data.access)
 }
 
+/** A session that starts from a link (new password): the server already set the cookie. */
+export function beginSession(access) {
+  // Whoever used this device before must not leave their account details behind
+  queryClient.clear()
+  useAuthStore.getState().setSession(access)
+  // Other tabs may show someone else's data; the cookie now belongs to this account
+  otherTabs?.postMessage('logged-out')
+}
+
 /**
  * Ends the session on the server first. If that fails (no internet), the session stays as
  * it is and the error goes to the caller, so nobody believes they logged out when they didn't.

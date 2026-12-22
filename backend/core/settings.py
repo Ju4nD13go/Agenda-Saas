@@ -118,6 +118,9 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
+# The emailed link to create a new password works for 1 hour (users/tokens.py)
+PASSWORD_RESET_TIMEOUT = 3600
+
 
 # Internationalization
 # https://docs.djangoproject.com/en/6.0/topics/i18n/
@@ -155,6 +158,13 @@ REST_FRAMEWORK = {
         'invitation_view': '60/hour',  # per IP
         'invitation_accept': '20/hour',  # per IP
         'invitations_sent': '30/day',  # per owner: invitations and resends are emails
+        'password_forgot': '10/hour',  # per IP: asking for the link
+        'password_forgot_email': '3/hour',  # per email: nobody floods someone's inbox
+        'password_reset': '20/hour',  # per IP: using the link
+        'email_confirm': '30/hour',  # per IP: opening the confirmation link
+        'email_confirm_resend': '5/hour',  # per account: "Enviarme el correo otra vez"
+        'email_confirm_resend_day': '10/day',  # per account: the address isn't confirmed
+        'register': '5/hour',  # per IP: each sign-up sends an email
     },
     # Proxies in front of Django that set X-Forwarded-For (0 = use the connection's IP).
     # Set it to the real number in production, or rate limits can be dodged or shared.

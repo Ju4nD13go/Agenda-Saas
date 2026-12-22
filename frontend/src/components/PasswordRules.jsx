@@ -22,7 +22,7 @@ export default function PasswordRules({ id, password }) {
           )
         })}
       </ul>
-      <p>Evita claves muy comunes, como 12345678, o parecidas a tu nombre.</p>
+      <p>Evita contraseñas muy comunes, como 12345678, o parecidas a tu nombre.</p>
     </div>
   )
 }

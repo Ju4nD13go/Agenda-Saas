@@ -1,7 +1,9 @@
 import { Outlet, NavLink, useNavigate } from 'react-router-dom'
 import { Calendar, Scissors, Users, BarChart2, Settings, LogOut, Menu, X } from 'lucide-react'
 import { useState } from 'react'
+import { useMutation } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
+import api from '../../services/api'
 import { logOut } from '../../services/session'
 import { useMe } from '../../hooks/useMe'
 import { Button } from '../ui/button'
@@ -106,6 +108,7 @@ export default function DashboardLayout() {
 
         {/* Page content */}
         <main className="flex-1 overflow-auto p-6">
+          {me?.email_verified === false && <EmailReminder email={me.email} />}
           <AccountState me={me} isError={isError} retry={refetch} />
         </main>
       </div>
@@ -135,4 +138,45 @@ function AccountState({ me, isError, retry }) {
     )
   }
   return <Outlet />
+}
+
+// Until the email is confirmed: a friendly reminder, nothing is blocked
+function EmailReminder({ email }) {
+  const resend = useMutation({
+    mutationFn: () => api.post('/users/me/confirm-email/resend/'),
+    onSuccess: () =>
+      toast.success('Listo, te lo enviamos otra vez. Si no lo ves, mira en la carpeta de spam.'),
+    onError: (error) =>
+      toast.error(
+        !error.response
+          ? 'No pudimos conectarnos. Revisa tu internet e inténtalo de nuevo.'
+          : error.response.status === 429
+            ? 'Ya te enviamos varios correos. Espera un rato y revisa también la carpeta de spam.'
+            : 'Tuvimos un problema de nuestro lado. Inténtalo de nuevo en unos minutos.'
+      ),
+  })
+
+  return (
+    <section
+      aria-label="Confirma tu correo"
+      className="mb-6 max-w-2xl space-y-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-900"
+    >
+      <p>
+        <strong>Confirma tu correo</strong> para recibir los avisos de tus citas. Te escribimos a{' '}
+        <span className="break-words font-medium">{email}</span>.
+      </p>
+      <Button
+        variant="outline"
+        className="min-h-11 bg-white"
+        onClick={() => resend.mutate()}
+        disabled={resend.isPending || resend.isSuccess}
+      >
+        {resend.isPending
+          ? 'Enviando…'
+          : resend.isSuccess
+            ? 'Enviado, revisa tu correo'
+            : 'Enviarme el correo otra vez'}
+      </Button>
+    </section>
+  )
 }

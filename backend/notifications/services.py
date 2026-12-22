@@ -77,6 +77,14 @@ def appointment_table(appointment):
     )
 
 
+def owner_email(appointment):
+    """Where the owner's appointment emails go, or None until the owner confirms the address.
+    These emails carry client names and phones: a mistyped address would hand them to a
+    stranger (Ley 1581). The panel asks the owner to confirm it."""
+    owner = appointment.business.owner
+    return owner.email if owner.email_verified_at else None
+
+
 def send_confirmation(appointment):
     html_content = format_html(
         '<h2>Nueva cita agendada</h2>'
@@ -85,7 +93,7 @@ def send_confirmation(appointment):
         appointment_table(appointment),
     )
     return send_email(
-        to_email=appointment.business.owner.email,
+        to_email=owner_email(appointment),
         subject=f'Nueva cita agendada - {one_line(appointment.client_name)}',
         html_content=html_content,
         appointment=appointment,
@@ -105,7 +113,7 @@ def send_reminder(appointment, hours_before=24):
         appointment_table(appointment),
     )
     return send_email(
-        to_email=appointment.business.owner.email,
+        to_email=owner_email(appointment),
         subject=f'Recordatorio - Cita de {one_line(appointment.client_name)} {when}',
         html_content=html_content,
         appointment=appointment,
@@ -155,3 +163,64 @@ def send_invitation(invitation, link):
         logger.warning('Invitation %s email failed: %s', invitation.pk, type(error).__name__)
         return False
     return True
+
+
+def send_link_email(to, subject, lines, button, link, closing, kind):
+    """An email whose point is one link (account emails). The link is a key: it is never
+    logged, and a failure logs only the error type. Never raises."""
+    paragraphs = format_html_join('', '<p>{}</p>', ((line,) for line in lines))
+    html_content = format_html(
+        '{}<p><a href="{}" style="display:inline-block;background:#15803d;color:#ffffff;'
+        'padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold">{}</a></p>'
+        '<p>Si el botón no abre, copia este enlace en tu navegador:<br>{}</p><p>{}</p>',
+        paragraphs,
+        link,
+        button,
+        link,
+        closing,
+    )
+    text = '\n\n'.join([*lines, f'{button}: {link}', closing])
+    message = EmailMultiAlternatives(subject=subject, body=text, to=[to])
+    message.attach_alternative(html_content, 'text/html')
+    try:
+        message.send()
+    except Exception as error:
+        # error, not warning: without this email the person cannot get into their account
+        logger.error('%s email failed: %s', kind, type(error).__name__)
+        return False
+    return True
+
+
+def send_password_reset(user, link):
+    name = one_line(user.first_name, 30)
+    return send_link_email(
+        to=user.email,
+        subject='Crea tu contraseña nueva de Agenda',
+        lines=[
+            f'Hola{" " + name if name else ""}:',
+            'Alguien pidió una contraseña nueva para tu cuenta de Agenda. Si fuiste tú, usa '
+            'este botón. El enlace sirve durante 1 hora y una sola vez.',
+        ],
+        button='Crear contraseña nueva',
+        link=link,
+        closing='Si no la pediste, ignora este correo: tu contraseña actual sigue igual.',
+        kind='Password reset',
+    )
+
+
+def send_email_verification(user, link):
+    name = one_line(user.first_name, 30)
+    return send_link_email(
+        to=user.email,
+        subject='Confirma tu correo en Agenda',
+        lines=[
+            f'Hola{" " + name if name else ""}:',
+            'Confirma que este es tu correo. Así te llegan los avisos de tus citas y puedes '
+            'recuperar tu contraseña si la olvidas.',
+        ],
+        button='Confirmar mi correo',
+        link=link,
+        closing='El enlace sirve durante 3 días. Si no creaste una cuenta en Agenda, ignora '
+        'este correo.',
+        kind='Email verification',
+    )

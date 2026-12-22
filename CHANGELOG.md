@@ -16,6 +16,7 @@
 - Quien recibe la invitación crea su cuenta desde el enlace (o inicia sesión si ya tiene una) y entra directo a "Mi agenda".
 - Si una invitación vence sin respuesta, "Tu equipo" lo avisa y puedes enviarla de nuevo con un clic.
 - "Yo también atiendo clientes": el dueño se suma como profesional con un clic.
+- Invitar solo por WhatsApp: el dueño escribe el nombre de la persona y el correo queda opcional. Le mandas el enlace por WhatsApp, y quien lo abre crea su cuenta con su propio correo (o entra con la que ya tiene). "Invitaciones enviadas" muestra el nombre y si fue "Por WhatsApp".
 - "¿Olvidaste tu contraseña?" en el inicio de sesión: llega un correo con un enlace para crear una clave nueva (sirve 1 hora y una sola vez) y la persona entra directo a su cuenta.
 - Al crear una cuenta llega un correo para confirmar que el correo es real. Mientras tanto, el panel muestra un aviso con "Enviarme el correo otra vez"; el panel funciona igual, pero los avisos de citas por correo (que llevan datos de los clientes) salen solo cuando el dueño confirma su correo.
 
@@ -28,6 +29,7 @@
 - Nadie entra a un equipo sin aceptar: el dueño ya no puede agregar directamente a otra persona. Del enlace solo se guarda una huella (hash), y la página pública de la invitación tiene un límite de intentos.
 - Recuperar la contraseña no revela si un correo tiene cuenta, tiene límite de intentos por visitante y por correo, y al cambiarla se cierran las demás sesiones. Los enlaces no se guardan en la base de datos ni quedan en los registros del servidor (van después del `#`).
 - El registro tiene un límite de intentos por visitante, porque ahora cada cuenta nueva recibe un correo.
+- Un enlace de invitación sin correo funciona como una llave: sirve una sola vez, para una persona nueva. Si lo abre el dueño, alguien del equipo o un profesional que el dueño quitó, se le avisa y el enlace no se gasta: quien fue quitado vuelve solo si el dueño lo invita con su correo. Crear cuentas desde ese enlace tiene el mismo límite que el registro, y al aceptarse la invitación se borran el nombre y el correo que guardaba. La pantalla le recuerda al dueño mandarlo solo a esa persona.
 
 ### Para desarrollo
 

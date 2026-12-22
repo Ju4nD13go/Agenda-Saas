@@ -9,6 +9,7 @@ import api from '../../services/api'
 import { logOut } from '../../services/session'
 import { queryClient } from '../../lib/queryClient'
 import useAuthStore from '../../store/authStore'
+import { useMe } from '../../hooks/useMe'
 import PasswordInput from '../../components/PasswordInput'
 import PasswordRules from '../../components/PasswordRules'
 import { meetsPasswordRules } from '../../lib/passwordRules'
@@ -24,6 +25,15 @@ const schema = z.object({
     message: 'Tu contraseña todavía no cumple los criterios',
   }),
 })
+
+// A link shared on WhatsApp has no email: the person writes their own
+const openLinkSchema = schema.extend({
+  email: z.string().trim().email('Escribe un correo completo, como nombre@gmail.com'),
+})
+
+const loginLink = (token, email) =>
+  `/login?next=${encodeURIComponent(`/invitacion/${token}`)}` +
+  (email ? `&email=${encodeURIComponent(email)}` : '')
 
 function Frame({ title, description, children }) {
   return (
@@ -80,43 +90,69 @@ export default function InvitationPage() {
               )
             : 'Revisa tu internet e inténtalo de nuevo.'}
         </p>
-        {!gone && <Button onClick={() => invitation.refetch()}>Intentar de nuevo</Button>}
+        {!gone && (
+          <Button className="w-full min-h-11" onClick={() => invitation.refetch()}>
+            Intentar de nuevo
+          </Button>
+        )}
       </Frame>
     )
   }
 
-  const { business_name: business, invited_by: inviter, email, has_account } = invitation.data
+  const { business_name: business, invited_by: inviter, name, email, has_account } = invitation.data
   const title = `Únete a ${business}`
-  const description = `${inviter || business} te invitó a unirte al equipo de ${business} y ver tus citas.`
-  return has_account ? (
+  const hello = name ? `Hola, ${name}. ` : ''
+  const description = `${hello}${inviter || business} te invitó a unirte al equipo de ${business} y ver tus citas.`
+  return (
     <Frame title={title} description={description}>
-      <ExistingAccount token={token} email={email} onJoined={joined} />
-    </Frame>
-  ) : (
-    <Frame title={title} description={description}>
-      <NewAccount token={token} email={email} onJoined={joined} />
+      <Choice token={token} email={email} hasAccount={has_account} onJoined={joined} />
     </Frame>
   )
 }
 
-function ExistingAccount({ token, email, onJoined }) {
-  const status = useAuthStore((state) => state.status)
-  const [loading, setLoading] = useState(false)
-  const [problem, setProblem] = useState('')
-  const loginLink = `/login?next=${encodeURIComponent(`/invitacion/${token}`)}&email=${encodeURIComponent(email)}`
-
-  if (status !== 'in') {
+function Choice({ token, email, hasAccount, onJoined }) {
+  const loggedIn = useAuthStore((state) => state.status) === 'in'
+  if (!email) {
+    // An open link: join with the account already open here, or create one
+    return loggedIn ? (
+      <JoinWithMyAccount token={token} onJoined={onJoined} />
+    ) : (
+      <NewAccount token={token} onJoined={onJoined} />
+    )
+  }
+  if (!hasAccount) return <NewAccount token={token} email={email} onJoined={onJoined} />
+  if (!loggedIn) {
     return (
       <>
         <p className="text-gray-700">
           Ya tienes una cuenta con <strong>{email}</strong>. Inicia sesión para aceptar.
         </p>
         <Button asChild className="w-full min-h-11">
-          <Link to={loginLink}>Entrar para aceptar</Link>
+          <Link to={loginLink(token, email)}>Entrar para aceptar</Link>
         </Button>
       </>
     )
   }
+  return (
+    <AcceptAs token={token} onJoined={onJoined}>
+      Esta invitación es para <strong className="break-words">{email}</strong>. ¿Es tu cuenta?
+    </AcceptAs>
+  )
+}
+
+function JoinWithMyAccount({ token, onJoined }) {
+  const { data: me } = useMe()
+  return (
+    <AcceptAs token={token} onJoined={onJoined}>
+      Vas a unirte con tu cuenta <strong className="break-words">{me?.email ?? '…'}</strong>. Si no
+      es la tuya, toca «No soy yo».
+    </AcceptAs>
+  )
+}
+
+function AcceptAs({ token, onJoined, children }) {
+  const [loading, setLoading] = useState(false)
+  const [problem, setProblem] = useState('')
 
   const accept = async () => {
     setLoading(true)
@@ -143,9 +179,7 @@ function ExistingAccount({ token, email, onJoined }) {
 
   return (
     <>
-      <p className="text-gray-700">
-        Esta invitación es para <strong className="break-all">{email}</strong>. ¿Es tu cuenta?
-      </p>
+      <p className="text-gray-700">{children}</p>
       {problem && (
         <p role="alert" className="text-sm text-red-700">{problem}</p>
       )}
@@ -160,11 +194,14 @@ function ExistingAccount({ token, email, onJoined }) {
 }
 
 function NewAccount({ token, email, onJoined }) {
+  const open = !email // the person writes their own email
+  const fieldsSchema = open ? openLinkSchema : schema
   const [loading, setLoading] = useState(false)
   const { register, handleSubmit, setError, control, formState: { errors } } = useForm({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(fieldsSchema),
   })
   const password = useWatch({ control, name: 'password', defaultValue: '' })
+  const typedEmail = useWatch({ control, name: 'email', defaultValue: '' })
 
   const onSubmit = async (data) => {
     setLoading(true)
@@ -174,13 +211,19 @@ function NewAccount({ token, email, onJoined }) {
       onJoined('¡Listo! Ya eres parte del equipo.')
     } catch (error) {
       setLoading(false)
+      if (error.response?.status === 429) {
+        toast.error('Hiciste varios intentos seguidos. Espera un rato e inténtalo de nuevo.')
+        return
+      }
       const serverErrors = error.response?.data ?? {}
-      if (serverErrors.email) {
+      if (serverErrors.email && !open) {
         // Someone created an account with this email a moment ago
         toast.error('Ya existe una cuenta con este correo. Recarga la página e inicia sesión.')
         return
       }
-      const fields = Object.keys(schema.shape).filter((field) => Array.isArray(serverErrors[field]))
+      const fields = Object.keys(fieldsSchema.shape).filter((field) =>
+        Array.isArray(serverErrors[field])
+      )
       fields.forEach((field, index) => {
         setError(field, { message: serverErrors[field].join(' ') }, { shouldFocus: index === 0 })
       })
@@ -197,20 +240,62 @@ function NewAccount({ token, email, onJoined }) {
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
       <p className="text-gray-700">
-        Tu cuenta será para <strong className="break-all">{email}</strong>. Solo toma un minuto.
+        {open ? (
+          'Crea tu cuenta para entrar. Solo toma un minuto.'
+        ) : (
+          <>
+            Tu cuenta será para <strong className="break-words">{email}</strong>. Solo toma un
+            minuto.
+          </>
+        )}
       </p>
+      {open && (
+        <p className="text-sm text-gray-600">
+          ¿Ya tienes una cuenta en Agenda?{' '}
+          <Link
+            to={loginLink(token, typedEmail.trim())}
+            className="inline-flex min-h-11 items-center font-medium text-gray-900 underline"
+          >
+            Entra para aceptar
+          </Link>
+        </p>
+      )}
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-2">
           <Label htmlFor="first_name">Nombre</Label>
-          <Input id="first_name" autoComplete="given-name" className="h-11" aria-invalid={!!errors.first_name} {...register('first_name')} />
+          <Input id="first_name" autoComplete="given-name" autoCapitalize="words" className="h-11" aria-invalid={!!errors.first_name} {...register('first_name')} />
           {errors.first_name && <p role="alert" className="text-sm text-red-600">{errors.first_name.message}</p>}
         </div>
         <div className="space-y-2">
           <Label htmlFor="last_name">Apellido</Label>
-          <Input id="last_name" autoComplete="family-name" className="h-11" aria-invalid={!!errors.last_name} {...register('last_name')} />
+          <Input id="last_name" autoComplete="family-name" autoCapitalize="words" className="h-11" aria-invalid={!!errors.last_name} {...register('last_name')} />
           {errors.last_name && <p role="alert" className="text-sm text-red-600">{errors.last_name.message}</p>}
         </div>
       </div>
+      {open && (
+        <div className="space-y-2">
+          <Label htmlFor="email">Tu correo</Label>
+          <Input
+            id="email"
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            autoCapitalize="none"
+            autoCorrect="off"
+            placeholder="nombre@gmail.com"
+            className="h-11"
+            aria-invalid={!!errors.email}
+            aria-describedby="email-hint"
+            {...register('email')}
+          />
+          <p id="email-hint" className="text-sm text-gray-600">
+            Con él entras a Agenda. Te enviaremos un enlace para confirmarlo.
+          </p>
+          {errors.email && (
+            <p role="alert" className="text-sm text-red-600">{errors.email.message}</p>
+          )}
+        </div>
+      )}
       <div className="space-y-2">
         <Label htmlFor="password">Crea una contraseña</Label>
         <PasswordInput

@@ -118,14 +118,24 @@ class PublicProfessionalSerializer(serializers.ModelSerializer):
 BAD_EMAIL = 'Escribe un correo completo, como nombre@gmail.com.'
 
 
+NAME_NEEDED = 'Escribe el nombre de la persona.'
+
+
 class InvitationSerializer(serializers.ModelSerializer):
-    email = serializers.EmailField(
+    name = serializers.CharField(
+        max_length=60,
         error_messages={
-            'invalid': BAD_EMAIL,
-            'blank': BAD_EMAIL,
-            'null': BAD_EMAIL,
-            'required': BAD_EMAIL,
-        }
+            'blank': NAME_NEEDED,
+            'null': NAME_NEEDED,
+            'required': NAME_NEEDED,
+            'max_length': 'Escribe un nombre más corto (máximo 60 letras).',
+        },
+    )
+    # Optional: without it, the owner shares the link on WhatsApp
+    email = serializers.EmailField(
+        required=False,
+        allow_blank=True,
+        error_messages={'invalid': BAD_EMAIL, 'null': BAD_EMAIL},
     )
     services = ServiceSerializer(many=True, read_only=True)
     service_ids = serializers.PrimaryKeyRelatedField(
@@ -141,7 +151,7 @@ class InvitationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Invitation
-        fields = ('id', 'email', 'services', 'service_ids', 'created_at', 'expires_at')
+        fields = ('id', 'name', 'email', 'services', 'service_ids', 'created_at', 'expires_at')
         read_only_fields = ('created_at', 'expires_at')
 
     def __init__(self, *args, **kwargs):

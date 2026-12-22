@@ -86,13 +86,18 @@ class Membership(models.Model):
 
 
 class Invitation(models.Model):
-    """An owner invites someone by email; they join the team only by opening the link.
+    """An owner invites someone; they join the team only by opening the link.
 
-    Only a hash of the link's token is stored: whoever reads the database can't use it.
+    With an email, the link goes by email too and only that account can use it. Without one
+    (shared on WhatsApp), the link is the only key: the person writes their own email when
+    they accept. Only a hash of the link's token is stored: whoever reads the database
+    can't use it.
     """
 
     business = models.ForeignKey(Business, on_delete=models.CASCADE, related_name='invitations')
-    email = models.EmailField()
+    # Who the link is for, so the owner can tell pending invitations apart
+    name = models.CharField(max_length=60, blank=True)
+    email = models.EmailField(blank=True)
     token_hash = models.CharField(max_length=64, unique=True)
     services = models.ManyToManyField(Service, blank=True, related_name='+')
     invited_by = models.ForeignKey(User, on_delete=models.CASCADE, related_name='+')
@@ -105,10 +110,11 @@ class Invitation(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=['business', 'email'],
-                condition=models.Q(accepted_at__isnull=True, cancelled_at__isnull=True),
+                condition=models.Q(accepted_at__isnull=True, cancelled_at__isnull=True)
+                & ~models.Q(email=''),
                 name='one_open_invitation_per_email',
             )
         ]
 
     def __str__(self):
-        return f'{self.email} → {self.business}'
+        return f'{self.name or self.email} → {self.business}'

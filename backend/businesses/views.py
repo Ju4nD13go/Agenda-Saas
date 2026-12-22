@@ -7,6 +7,7 @@ from rest_framework.decorators import (
     permission_classes,
     throttle_classes,
 )
+from rest_framework.exceptions import Throttled
 from rest_framework.parsers import JSONParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -19,11 +20,12 @@ from users.emails import queue_verification
 from users.models import User
 from users.serializers import RegisterSerializer
 from users.session import set_refresh_cookie
+from users.views import RegisterThrottle
 
 from . import invitations as invites
 from .models import Membership, Professional, Service
 from .serializers import (
-    BAD_EMAIL,
+    NAME_NEEDED,
     BusinessSerializer,
     InvitationSerializer,
     ProfessionalSerializer,
@@ -241,7 +243,8 @@ def professional_detail(request, pk):
 
 
 class InvitationSendThrottle(SimpleRateThrottle):
-    """Each sent invitation is an email from our domain: an owner can't send hundreds."""
+    """Each invitation is an email from our domain or a link that lets someone into the team:
+    an owner can't make hundreds. Keep it for WhatsApp invitations too."""
 
     scope = 'invitations_sent'
 
@@ -262,23 +265,28 @@ def invitations(request):
         return Response(InvitationSerializer(pending, many=True).data)
 
     if not isinstance(request.data, dict):
-        return Response({'email': [BAD_EMAIL]}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({'name': [NAME_NEEDED]}, status=status.HTTP_400_BAD_REQUEST)
     serializer = InvitationSerializer(data=request.data, context={'business': business})
     if not serializer.is_valid():
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-    email = serializer.validated_data['email'].lower()
+    # No email: the owner shares the link on WhatsApp and the person writes theirs when joining
+    email = serializer.validated_data.get('email', '').lower()
     if not email.isascii():
         # Accounts can't use these letters, so the invitation could never be accepted
         return Response(
             {'email': ['Escribe el correo sin tildes ni letras especiales.']},
             status=status.HTTP_400_BAD_REQUEST,
         )
-    if business.professionals.filter(user__email__iexact=email, is_active=True).exists():
+    if email and business.professionals.filter(user__email__iexact=email, is_active=True).exists():
         return Response(
             {'error': 'Esta persona ya está en tu equipo.'}, status=status.HTTP_400_BAD_REQUEST
         )
     invitation, link = invites.invite(
-        business, request.user, email, serializer.validated_data.get('services', [])
+        business,
+        request.user,
+        serializer.validated_data['name'],
+        email,
+        serializer.validated_data.get('services', []),
     )
     data = InvitationSerializer(invitation).data
     return Response({**data, 'link': link}, status=status.HTTP_201_CREATED)
@@ -330,12 +338,14 @@ def invitation_public(request, token):
     invitation = invites.find(token)
     if invitation is None:
         return invalid_link(token)
+    email = invitation.email or None  # None: an open link, the person writes their own
     return Response(
         {
             'business_name': invitation.business.name,
             'invited_by': invitation.invited_by.first_name,
-            'email': invitation.email,
-            'has_account': User.objects.filter(email__iexact=invitation.email).exists(),
+            'name': invitation.name,
+            'email': email,
+            'has_account': bool(email) and User.objects.filter(email__iexact=email).exists(),
         }
     )
 
@@ -354,14 +364,21 @@ def invitation_accept(request, token):
     if invitation is None:
         return invalid_link(token)
 
-    account = User.objects.filter(email__iexact=invitation.email).first()
-    if account is not None:
+    if invitation.email:
+        account = User.objects.filter(email__iexact=invitation.email).first()
         # Joining a team with an existing account needs that account's own session
-        if not request.user.is_authenticated or request.user.pk != account.pk:
+        if account is not None and (
+            not request.user.is_authenticated or request.user.pk != account.pk
+        ):
             return Response(
                 {'error': f'Inicia sesión con {invitation.email} para aceptar la invitación.'},
                 status=status.HTTP_403_FORBIDDEN,
             )
+    else:
+        # An open link (shared on WhatsApp): whoever is logged in joins with their account
+        account = request.user if request.user.is_authenticated else None
+
+    if account is not None:
         try:
             with transaction.atomic():
                 joined = invites.accept(token, account)
@@ -371,12 +388,20 @@ def invitation_accept(request, token):
             return invalid_link(token)
         return Response({'message': f'Listo, ya eres parte de {invitation.business.name}.'})
 
+    if not invitation.email:
+        # An open link creates accounts with any email, and says when one is taken: the same
+        # limit as signing up, so it is not a faster way to ask which emails have accounts
+        signups = RegisterThrottle()
+        if not signups.allow_request(request, None):
+            raise Throttled(wait=signups.wait())
+
     data = request.data if isinstance(request.data, dict) else {}
     if not str(data.get('first_name', '')).strip():
         return Response({'first_name': ['Escribe tu nombre.']}, status=status.HTTP_400_BAD_REQUEST)
     signup = RegisterSerializer(
         data={
-            'email': invitation.email,
+            # With an open link the person writes their own email; it gets confirmed later
+            'email': invitation.email or data.get('email'),
             'first_name': data.get('first_name'),
             'last_name': data.get('last_name', ''),
             'password': data.get('password'),

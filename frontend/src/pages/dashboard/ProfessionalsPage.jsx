@@ -25,7 +25,18 @@ import {
 const TAP = 'min-h-11'
 
 const schema = z.object({
-  email: z.string().trim().email('Escribe un correo completo, como nombre@gmail.com'),
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Escribe su nombre')
+    .max(60, 'Escribe un nombre más corto (máximo 60 letras)'),
+  // Optional: without it, the owner sends the link by WhatsApp
+  email: z
+    .string()
+    .trim()
+    .refine((value) => value === '' || z.email().safeParse(value).success, {
+      message: 'Escribe un correo completo, como nombre@gmail.com',
+    }),
   service_ids: z.array(z.string()).default([]),
 })
 
@@ -51,7 +62,7 @@ const firstError = (error, fallback) => {
 export default function ProfessionalsPage() {
   const queryClient = useQueryClient()
   const { data: me } = useMe()
-  const [sent, setSent] = useState(null) // { email, link } of the invitation just sent
+  const [sent, setSent] = useState(null) // { name, email, link } of the invitation just created
   const [leaving, setLeaving] = useState(null) // professional the owner wants to remove
   const [choosing, setChoosing] = useState(null) // professional whose services are being chosen
 
@@ -84,7 +95,7 @@ export default function ProfessionalsPage() {
     formState: { errors },
   } = useForm({
     resolver: zodResolver(schema),
-    defaultValues: { email: '', service_ids: [] },
+    defaultValues: { name: '', email: '', service_ids: [] },
   })
 
   // With a single service there is nothing to choose: mark it
@@ -96,29 +107,32 @@ export default function ProfessionalsPage() {
   const invite = useMutation({
     mutationFn: (data) =>
       api.post('/businesses/me/invitations/', {
+        name: data.name,
         email: data.email,
         service_ids: data.service_ids.map(Number),
       }),
     onSuccess: ({ data }) => {
-      setSent({ email: data.email, link: data.link })
-      reset({ email: '', service_ids: onlyService ? [onlyService] : [] })
+      setSent({ name: data.name, email: data.email, link: data.link })
+      reset({ name: '', email: '', service_ids: onlyService ? [onlyService] : [] })
       refresh()
     },
     onError: (error) => {
-      const message = firstError(error, 'No pudimos enviar la invitación.')
-      if (error.response) setError('email', { message }, { shouldFocus: true })
-      else toast.error(message)
+      const message = firstError(error, 'No pudimos crear la invitación.')
+      const data = error.response?.data
+      if (data?.name) setError('name', { message }, { shouldFocus: true })
+      else if (data?.email) setError('email', { message }, { shouldFocus: true })
+      else toast.error(message) // no internet, a service, or "ya está en tu equipo"
     },
   })
 
   const resend = useMutation({
     mutationFn: (invitation) => api.post(`/businesses/me/invitations/${invitation.id}/resend/`),
     onSuccess: ({ data }) => {
-      setSent({ email: data.email, link: data.link })
+      setSent({ name: data.name, email: data.email, link: data.link, renewed: true })
       refresh()
       window.scrollTo({ top: 0, behavior: 'smooth' })
     },
-    onError: (error) => toast.error(firstError(error, 'No pudimos enviar de nuevo la invitación.')),
+    onError: (error) => toast.error(firstError(error, 'No pudimos crear un enlace nuevo.')),
   })
 
   const cancel = useMutation({
@@ -165,7 +179,8 @@ export default function ProfessionalsPage() {
         <CardHeader>
           <CardTitle>Invitar a un profesional</CardTitle>
           <CardDescription>
-            Le llega un correo con un enlace para unirse. Solo verá sus propias citas.
+            Escribe su nombre y te damos un enlace para que se lo mandes por WhatsApp. Solo verá sus
+            propias citas.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -174,19 +189,47 @@ export default function ProfessionalsPage() {
           ) : (
             <form onSubmit={handleSubmit((data) => invite.mutate(data))} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="invite-email">Correo del profesional</Label>
+                <Label htmlFor="invite-name">¿Cómo se llama?</Label>
+                <Input
+                  id="invite-name"
+                  placeholder="Ej: Mariana"
+                  autoComplete="off"
+                  autoCapitalize="words"
+                  maxLength={60}
+                  className="h-11"
+                  aria-invalid={!!errors.name}
+                  aria-describedby={errors.name ? 'invite-name-error' : undefined}
+                  {...register('name')}
+                />
+                {errors.name && (
+                  <p id="invite-name-error" role="alert" className="text-sm text-red-600">
+                    {errors.name.message}
+                  </p>
+                )}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="invite-email">
+                  Correo <span className="font-normal text-gray-600">(opcional)</span>
+                </Label>
                 <Input
                   id="invite-email"
                   type="email"
+                  inputMode="email"
                   placeholder="nombre@gmail.com"
                   autoComplete="off"
                   autoCapitalize="none"
                   autoCorrect="off"
                   className="h-11"
                   aria-invalid={!!errors.email}
-                  aria-describedby={errors.email ? 'invite-email-error' : undefined}
+                  aria-describedby={
+                    errors.email ? 'invite-email-hint invite-email-error' : 'invite-email-hint'
+                  }
                   {...register('email')}
                 />
+                <p id="invite-email-hint" className="text-sm text-gray-600">
+                  Si lo escribes, también le llega por correo. Si no, le mandas el enlace por
+                  WhatsApp.
+                </p>
                 {errors.email && (
                   <p id="invite-email-error" role="alert" className="text-sm text-red-600">
                     {errors.email.message}
@@ -218,7 +261,7 @@ export default function ProfessionalsPage() {
               </fieldset>
               <Button type="submit" className={`w-full gap-2 ${TAP}`} disabled={invite.isPending}>
                 <UserPlus size={18} aria-hidden="true" />
-                {invite.isPending ? 'Enviando…' : 'Enviar invitación'}
+                {invite.isPending ? 'Creando…' : 'Crear invitación'}
               </Button>
             </form>
           )}
@@ -230,44 +273,54 @@ export default function ProfessionalsPage() {
           <h2 id="pending-title" className="text-lg font-semibold text-gray-900">
             Invitaciones enviadas
           </h2>
-          {pending.data.map((invitation) => (
-            <div key={invitation.id} className="bg-white border rounded-lg p-4 space-y-3">
-              <div>
-                <p className="font-medium break-all">{invitation.email}</p>
-                {hasExpired(invitation.expires_at) ? (
-                  <p className="text-sm text-amber-800">
-                    El enlace venció sin que la aceptara. Envíala de nuevo si todavía quieres
-                    sumarla.
-                  </p>
-                ) : (
-                  <p className="text-sm text-gray-600">
-                    Todavía no la acepta. El enlace sirve hasta el{' '}
-                    {shortDate(invitation.expires_at)}.
-                  </p>
-                )}
+          {pending.data.map((invitation) => {
+            // Older invitations have no name: their email tells them apart
+            const who = invitation.name || invitation.email
+            const channel = !invitation.email
+              ? 'Invitación por WhatsApp'
+              : invitation.name
+                ? invitation.email
+                : null
+            return (
+              <div key={invitation.id} className="bg-white border rounded-lg p-4 space-y-3">
+                <div>
+                  <p className="font-medium break-words">{who}</p>
+                  {channel && <p className="text-sm text-gray-600 break-words">{channel}</p>}
+                  {hasExpired(invitation.expires_at) ? (
+                    <p className="text-sm text-amber-800">
+                      El enlace venció sin que la aceptara. Toca «Enviar enlace nuevo» si todavía
+                      quieres sumarla.
+                    </p>
+                  ) : (
+                    <p className="text-sm text-gray-600">
+                      Todavía no la acepta. El enlace sirve hasta el{' '}
+                      {shortDate(invitation.expires_at)}.
+                    </p>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="outline"
+                    className={TAP}
+                    aria-label={`Enviar un enlace nuevo a ${who}`}
+                    onClick={() => resend.mutate(invitation)}
+                    disabled={resend.isPending}
+                  >
+                    Enviar enlace nuevo
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    className={`text-red-700 ${TAP}`}
+                    aria-label={`Cancelar la invitación a ${who}`}
+                    onClick={() => cancel.mutate(invitation)}
+                    disabled={cancel.isPending}
+                  >
+                    Cancelar invitación
+                  </Button>
+                </div>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="outline"
-                  className={TAP}
-                  aria-label={`Enviar de nuevo la invitación a ${invitation.email}`}
-                  onClick={() => resend.mutate(invitation)}
-                  disabled={resend.isPending}
-                >
-                  Enviar de nuevo
-                </Button>
-                <Button
-                  variant="ghost"
-                  className={`text-red-700 ${TAP}`}
-                  aria-label={`Cancelar la invitación a ${invitation.email}`}
-                  onClick={() => cancel.mutate(invitation)}
-                  disabled={cancel.isPending}
-                >
-                  Cancelar invitación
-                </Button>
-              </div>
-            </div>
-          ))}
+            )
+          })}
         </section>
       )}
 
@@ -298,7 +351,7 @@ export default function ProfessionalsPage() {
         )}
         {team.data?.length === 0 && (
           <p className="text-gray-600">
-            Todavía no hay nadie en tu equipo. Escribe un correo arriba para invitar a tu primer
+            Todavía no hay nadie en tu equipo. Escribe un nombre arriba para invitar a tu primer
             profesional.
           </p>
         )}
@@ -444,11 +497,13 @@ function ServicesDialog({ professional, services, onClose, onSaved }) {
   )
 }
 
-// After sending: the email is on its way, and WhatsApp is one tap away (wa.me, no API)
+// After creating it: WhatsApp is one tap away (wa.me, no API), and the email is on its way
+// if the owner wrote one
 function SentCard({ sent, business, onDone }) {
   const heading = useRef(null)
   useEffect(() => heading.current?.focus(), [])
-  const message = `Hola, soy de ${business ?? 'mi negocio'}. Te invito a unirte al equipo en Agenda para ver tus citas. Abre este enlace y crea tu cuenta: ${sent.link}`
+  const hello = sent.name ? `Hola ${sent.name}` : 'Hola'
+  const message = `${hello}, soy de ${business ?? 'mi negocio'}. Te invito a mi equipo en Agenda para que veas tus citas desde el celular. Entra aquí y crea tu cuenta: ${sent.link}`
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(sent.link)
@@ -458,11 +513,28 @@ function SentCard({ sent, business, onDone }) {
     }
   }
   return (
-    <div className="space-y-4" role="status">
-      <p ref={heading} tabIndex={-1} className="text-gray-700 outline-none">
-        Listo, le enviamos la invitación a <strong className="break-all">{sent.email}</strong>.
-      </p>
-      <p className="text-gray-700">¿Quieres avisarle también? Mándale el enlace por WhatsApp:</p>
+    <div className="space-y-4">
+      <div role="status" className="space-y-4">
+        {sent.email ? (
+          <>
+            <p ref={heading} tabIndex={-1} className="text-gray-700 outline-none">
+              Listo, le enviamos la invitación a{' '}
+              <strong className="break-words">{sent.email}</strong>.
+            </p>
+            <p className="text-gray-700">
+              ¿Quieres avisarle también? Mándale el enlace por WhatsApp:
+            </p>
+          </>
+        ) : (
+          <p ref={heading} tabIndex={-1} className="text-gray-700 outline-none">
+            Listo, la invitación para <strong className="break-words">{sent.name}</strong> está
+            lista. Ahora mándale el enlace por WhatsApp:
+          </p>
+        )}
+        {sent.renewed && (
+          <p className="text-sm text-gray-700">El enlace anterior ya no sirve: manda este.</p>
+        )}
+      </div>
       <div className="space-y-1">
         <Button
           asChild
@@ -481,13 +553,15 @@ function SentCard({ sent, business, onDone }) {
           Elige el contacto en WhatsApp y toca enviar.
         </p>
       </div>
+      <p className="text-sm font-medium text-gray-800">
+        {sent.email
+          ? 'El enlace sirve 7 días y una sola vez: con él crea su cuenta en tu equipo.'
+          : `Este enlace es solo para ${sent.name}. Sirve 7 días y una sola vez: quien lo abra primero entra a tu equipo.`}
+      </p>
       <Button variant="outline" className={`w-full gap-2 ${TAP}`} onClick={copy}>
         <Copy size={18} aria-hidden="true" />
         Copiar enlace
       </Button>
-      <p className="text-sm text-gray-600">
-        El enlace sirve 7 días y es solo para esta persona: con él crea su cuenta en tu equipo.
-      </p>
       <Button variant="ghost" className={`w-full ${TAP}`} onClick={onDone}>
         Invitar a otra persona
       </Button>

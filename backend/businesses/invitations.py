@@ -3,6 +3,9 @@
 The link carries a random token; only its sha256 hash is stored, so the database alone can't
 be used to join a team. A link works once and for seven days. Inviting the same email again,
 or resending, makes the previous link stop working.
+
+An invitation without an email is an open link the owner shares on WhatsApp: whoever opens
+it first joins, with their own account or one they create there.
 """
 
 import hashlib
@@ -23,6 +26,14 @@ UNKNOWN = 'Esta invitación ya no sirve. Pídele al dueño del negocio que te en
 ELSEWHERE = (
     'Ya trabajas en otro negocio en Agenda. Por ahora cada persona puede estar en un solo '
     'negocio: pídele a ese negocio que te quite de su equipo y vuelve a abrir este enlace.'
+)
+ALREADY_HERE = (
+    'Ya estás en el equipo de {business}. Este enlace es para la persona que invitaste: '
+    'compártelo con ella.'
+)
+WAS_REMOVED = (
+    'Ya estuviste en el equipo de {business}. Para volver, pídele a {name} que te invite con '
+    'tu correo.'
 )
 
 
@@ -47,6 +58,8 @@ def _fresh_link(invitation):
 
 
 def _email_once_saved(invitation, link):
+    if not invitation.email:
+        return  # shared on WhatsApp: there is no one to email
     pk = invitation.pk
     # robust: a mail problem after saving must not turn the owner's answer into an error,
     # they still get the link to share by WhatsApp
@@ -63,15 +76,17 @@ def waiting_invitations(business):
     return business.invitations.filter(accepted_at__isnull=True, cancelled_at__isnull=True)
 
 
-def invite(business, invited_by, email, services):
-    """Returns (invitation, link). An open invitation to the same email is replaced."""
+def invite(business, invited_by, name, email, services):
+    """Returns (invitation, link). An open invitation to the same email is replaced; without
+    an email nothing is replaced (two people may share a name)."""
     with transaction.atomic():
-        # Two invitations to the same email at once wait in line instead of failing
-        Business.objects.select_for_update().filter(pk=business.pk).first()
-        business.invitations.filter(
-            email=email, accepted_at__isnull=True, cancelled_at__isnull=True
-        ).update(cancelled_at=timezone.now())
-        invitation = Invitation(business=business, email=email, invited_by=invited_by)
+        if email:
+            # Two invitations to the same email at once wait in line instead of failing
+            Business.objects.select_for_update().filter(pk=business.pk).first()
+            business.invitations.filter(
+                email=email, accepted_at__isnull=True, cancelled_at__isnull=True
+            ).update(cancelled_at=timezone.now())
+        invitation = Invitation(business=business, name=name, email=email, invited_by=invited_by)
         link = _fresh_link(invitation)
         invitation.save()
         invitation.services.set(services)
@@ -154,6 +169,17 @@ def accept(token, user):
         raise InvitationError(ELSEWHERE)
     if membership is not None and membership.business_id != business.pk:
         raise InvitationError(ELSEWHERE)
+    if not invitation.email:
+        # An open link is for someone new: the owner trying it on their phone, or a teammate
+        # who got it forwarded, must not use it up
+        is_owner = membership is not None and membership.role == Membership.OWNER
+        if is_owner or (professional is not None and professional.is_active):
+            raise InvitationError(ALREADY_HERE.format(business=business.name))
+        if professional is not None:
+            # Someone the owner removed: coming back (with their clients' history) is the
+            # owner's call, by an invitation to their email, not a link seen in a group chat
+            inviter = invitation.invited_by.first_name or 'el dueño del negocio'
+            raise InvitationError(WAS_REMOVED.format(business=business.name, name=inviter))
 
     services = invitation.services.filter(business=business, is_active=True)
     if professional is None:
@@ -168,5 +194,8 @@ def accept(token, user):
         Membership.objects.create(user=user, business=business, role=Membership.STAFF)
 
     invitation.accepted_at = timezone.now()
-    invitation.save(update_fields=['accepted_at'])
+    # The person has an account now: who the link was for is no longer needed
+    invitation.name = ''
+    invitation.email = ''
+    invitation.save(update_fields=['accepted_at', 'name', 'email'])
     return professional

@@ -185,7 +185,9 @@ def test_joining_a_team_with_a_new_account_also_asks_to_confirm(
     business = BusinessFactory()
     with django_capture_on_commit_callbacks(execute=True):
         sent = logged_in(business.owner).post(
-            '/api/businesses/me/invitations/', {'email': 'pedro@example.com'}, format='json'
+            '/api/businesses/me/invitations/',
+            {'name': 'Pedro', 'email': 'pedro@example.com'},
+            format='json',
         )
     token = sent.data['link'].rsplit('/', 1)[-1]
 

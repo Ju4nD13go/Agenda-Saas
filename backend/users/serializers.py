@@ -10,8 +10,19 @@ from .models import User
 EMAIL_TAKEN = 'Ya hay una cuenta con este correo. Inicia sesión.'
 
 
+EMAIL_NEEDED = 'Escribe tu correo.'
+
+
 class RegisterSerializer(serializers.ModelSerializer):
-    email = serializers.EmailField(max_length=254)
+    email = serializers.EmailField(
+        max_length=254,
+        error_messages={
+            'invalid': 'Escribe un correo completo, como nombre@gmail.com.',
+            'blank': EMAIL_NEEDED,
+            'null': EMAIL_NEEDED,
+            'required': EMAIL_NEEDED,
+        },
+    )
     password = serializers.CharField(write_only=True)
 
     class Meta:

@@ -1,4 +1,5 @@
-"""Professionals join a business only by accepting an invitation sent to their email."""
+"""Professionals join a business only by accepting an invitation: by email or by a link
+the owner shares on WhatsApp."""
 
 import datetime as dt
 import threading
@@ -35,7 +36,7 @@ def shop():
 
 def invite(business, email='pedro@example.com', **extra):
     response = business.owner_client.post(
-        '/api/businesses/me/invitations/', {'email': email, **extra}, format='json'
+        '/api/businesses/me/invitations/', {'name': 'Pedro', 'email': email, **extra}, format='json'
     )
     assert response.status_code == 201, response.data
     return response.data['link'].rsplit('/', 1)[-1], response.data
@@ -81,10 +82,10 @@ def test_email_is_saved_in_lowercase(shop):
     assert Invitation.objects.get().email == 'pedro@example.com'
 
 
-@pytest.mark.parametrize('email', ['', 'pedro', 'pedro@', None, ['a@b.co']])
+@pytest.mark.parametrize('email', ['pedro', 'pedro@', None, ['a@b.co']])
 def test_malformed_email_gets_a_clear_answer(shop, email):
     response = shop.owner_client.post(
-        '/api/businesses/me/invitations/', {'email': email}, format='json'
+        '/api/businesses/me/invitations/', {'name': 'Pedro', 'email': email}, format='json'
     )
     assert response.status_code == 400
     assert not Invitation.objects.exists()
@@ -93,7 +94,9 @@ def test_malformed_email_gets_a_clear_answer(shop, email):
 def test_someone_already_on_the_team_is_not_invited_again(shop):
     professional = ProfessionalFactory(business=shop)
     response = shop.owner_client.post(
-        '/api/businesses/me/invitations/', {'email': professional.user.email}, format='json'
+        '/api/businesses/me/invitations/',
+        {'name': 'Pedro', 'email': professional.user.email},
+        format='json',
     )
     assert response.status_code == 400
     assert response.data == {'error': 'Esta persona ya está en tu equipo.'}
@@ -139,7 +142,7 @@ def test_only_own_active_services_are_attached(shop):
     other = ServiceFactory()
     response = shop.owner_client.post(
         '/api/businesses/me/invitations/',
-        {'email': 'pedro@example.com', 'service_ids': [mine.pk, other.pk]},
+        {'name': 'Pedro', 'email': 'pedro@example.com', 'service_ids': [mine.pk, other.pk]},
         format='json',
     )
     assert response.status_code == 400
@@ -156,6 +159,7 @@ def test_link_shows_who_invites_and_whether_an_account_exists(shop):
     assert response.data == {
         'business_name': 'Barbería Sol',
         'invited_by': 'Ana',
+        'name': 'Pedro',
         'email': 'pedro@example.com',
         'has_account': False,
     }
@@ -278,7 +282,7 @@ def test_two_accepts_at_the_same_time_create_one_professional():
     pedro = UserFactory(email='pedro@example.com')
     owner = client_for(business.owner)
     link = owner.post(
-        '/api/businesses/me/invitations/', {'email': pedro.email}, format='json'
+        '/api/businesses/me/invitations/', {'name': 'Pedro', 'email': pedro.email}, format='json'
     ).data['link']
     token = link.rsplit('/', 1)[-1]
     start = threading.Barrier(2, timeout=10)
@@ -341,7 +345,9 @@ def test_another_owner_cannot_see_resend_or_cancel(shop):
 def test_staff_cannot_invite(shop):
     staff = ProfessionalFactory(business=shop)
     response = client_for(staff.user).post(
-        '/api/businesses/me/invitations/', {'email': 'x@example.com'}, format='json'
+        '/api/businesses/me/invitations/',
+        {'name': 'Pedro', 'email': 'x@example.com'},
+        format='json',
     )
     assert response.status_code == 403
 
@@ -379,7 +385,9 @@ def test_a_mail_problem_still_gives_the_owner_the_link(
     monkeypatch.setattr('businesses.invitations.send_invitation', broken)
     with django_capture_on_commit_callbacks(execute=True):
         response = shop.owner_client.post(
-            '/api/businesses/me/invitations/', {'email': 'pedro@example.com'}, format='json'
+            '/api/businesses/me/invitations/',
+            {'name': 'Pedro', 'email': 'pedro@example.com'},
+            format='json',
         )
     assert response.status_code == 201
     assert '/invitacion/' in response.data['link']
@@ -394,13 +402,15 @@ def test_long_names_are_cut_in_the_subject(mailoutbox, django_capture_on_commit_
 
 def invite_as(business, email):
     return client_for(business.owner).post(
-        '/api/businesses/me/invitations/', {'email': email}, format='json'
+        '/api/businesses/me/invitations/', {'name': 'Pedro', 'email': email}, format='json'
     )
 
 
 def test_email_with_accents_is_refused_when_inviting(shop):
     response = shop.owner_client.post(
-        '/api/businesses/me/invitations/', {'email': 'pedró@example.com'}, format='json'
+        '/api/businesses/me/invitations/',
+        {'name': 'Pedro', 'email': 'pedró@example.com'},
+        format='json',
     )
     assert response.status_code == 400
     assert not Invitation.objects.exists()
@@ -478,3 +488,307 @@ def test_old_invitations_are_forgotten_after_a_month(shop):
     call_command('prune_invitations')
 
     assert list(Invitation.objects.values_list('email', flat=True)) == ['nueva@example.com']
+
+
+# --- Only by WhatsApp: the owner writes the name, the person writes their own email --------
+
+
+def invite_open(business, name='Mariana', **extra):
+    response = business.owner_client.post(
+        '/api/businesses/me/invitations/', {'name': name, 'email': '', **extra}, format='json'
+    )
+    assert response.status_code == 201, response.data
+    return response.data['link'].rsplit('/', 1)[-1], response.data
+
+
+def join_open(token, **overrides):
+    data = {
+        'first_name': 'Mariana',
+        'last_name': 'Ortiz',
+        'email': 'mariana@example.com',
+        'password': PASSWORD,
+        **overrides,
+    }
+    data = {key: value for key, value in data.items() if value is not None}
+    return client_for().post(f'/api/invitations/{token}/accept/', data, format='json')
+
+
+def accept_logged_in(token, user):
+    return client_for(user).post(f'/api/invitations/{token}/accept/', {}, format='json')
+
+
+def still_open(token):
+    return client_for().get(f'/api/invitations/{token}/').status_code == 200
+
+
+def test_an_invitation_can_have_just_a_name(shop, mailoutbox, django_capture_on_commit_callbacks):
+    with django_capture_on_commit_callbacks(execute=True):
+        token, data = invite_open(shop)
+
+    assert data['link'] == f'{settings.FRONTEND_URL}/invitacion/{token}'
+    assert (data['name'], data['email']) == ('Mariana', '')
+    assert mailoutbox == []
+    listed = shop.owner_client.get('/api/businesses/me/invitations/').data
+    assert [(i['name'], i['email']) for i in listed] == [('Mariana', '')]
+
+
+def test_the_email_can_be_left_out_entirely(shop):
+    response = shop.owner_client.post(
+        '/api/businesses/me/invitations/', {'name': 'Mariana'}, format='json'
+    )
+    assert response.status_code == 201
+    assert Invitation.objects.get().email == ''
+
+
+@pytest.mark.parametrize(
+    'name, message',
+    [
+        (None, 'Escribe el nombre de la persona.'),
+        ('', 'Escribe el nombre de la persona.'),
+        ('   ', 'Escribe el nombre de la persona.'),
+        ('M' * 61, 'Escribe un nombre más corto (máximo 60 letras).'),
+    ],
+)
+def test_the_name_is_needed(shop, name, message):
+    data = {'email': 'pedro@example.com'}
+    if name is not None:
+        data['name'] = name
+    response = shop.owner_client.post('/api/businesses/me/invitations/', data, format='json')
+    assert response.status_code == 400
+    assert response.data == {'name': [message]}
+    assert not Invitation.objects.exists()
+
+
+def test_the_name_is_saved_without_extra_spaces(shop):
+    invite_open(shop, name='  Mariana Ortiz ')
+    assert Invitation.objects.get().name == 'Mariana Ortiz'
+
+
+def test_several_whatsapp_invitations_wait_at_the_same_time(shop):
+    first, _ = invite_open(shop)
+    second, _ = invite_open(shop)  # the same name twice: two different people, two links
+    invite(shop)
+
+    assert still_open(first) and still_open(second)
+    assert len(shop.owner_client.get('/api/businesses/me/invitations/').data) == 3
+
+
+def test_a_whatsapp_link_shows_the_name_and_has_no_email(shop):
+    token, _ = invite_open(shop)
+    response = client_for().get(f'/api/invitations/{token}/')
+    assert response.data == {
+        'business_name': 'Barbería Sol',
+        'invited_by': 'Ana',
+        'name': 'Mariana',
+        'email': None,
+        'has_account': False,
+    }
+
+
+def test_a_new_person_joins_with_their_own_email(
+    shop, mailoutbox, django_capture_on_commit_callbacks
+):
+    service = ServiceFactory(business=shop)
+    token, _ = invite_open(shop, service_ids=[service.pk])
+
+    with django_capture_on_commit_callbacks(execute=True):
+        response = join_open(token, email='Mariana@Example.com')
+
+    assert response.status_code == 201
+    assert response.data['access']
+    assert response.cookies[settings.REFRESH_COOKIE_NAME]['httponly']
+    user = User.objects.get(email='mariana@example.com')
+    assert user.email_verified_at is None  # they typed it: it still has to be confirmed
+    professional = Professional.objects.get(user=user)
+    assert professional.business == shop
+    assert list(professional.services.all()) == [service]
+    assert Membership.objects.get(user=user).role == 'staff'
+    invitation = Invitation.objects.get()
+    assert invitation.accepted_at is not None
+    assert (invitation.name, invitation.email) == ('', '')  # no longer needed: forgotten
+    assert [m.to for m in mailoutbox] == [['mariana@example.com']]  # "Confirma tu correo"
+
+
+@pytest.mark.parametrize(
+    'email, message',
+    [
+        (None, 'Escribe tu correo.'),
+        ('', 'Escribe tu correo.'),
+        ('mariana', 'Escribe un correo completo, como nombre@gmail.com.'),
+        ('mariana@ejémplo.com', 'Escribe el correo sin tildes ni letras especiales.'),
+    ],
+)
+def test_the_new_person_must_write_a_valid_email(shop, email, message):
+    token, _ = invite_open(shop)
+    response = join_open(token, email=email)
+    assert response.status_code == 400
+    assert response.data == {'email': [message]}
+    assert not User.objects.filter(first_name='Mariana').exists()
+    assert still_open(token)
+
+
+def test_an_email_that_already_has_an_account_must_log_in_first(shop):
+    UserFactory(email='mariana@example.com')
+    token, _ = invite_open(shop)
+
+    response = join_open(token)
+
+    assert response.status_code == 400
+    assert response.data == {'email': ['Ya hay una cuenta con este correo. Inicia sesión.']}
+    assert User.objects.filter(email='mariana@example.com').count() == 1
+    assert still_open(token)
+
+
+def test_someone_logged_in_joins_with_their_own_account(shop):
+    mariana = UserFactory(email='mariana@example.com')
+    token, _ = invite_open(shop)
+
+    response = accept_logged_in(token, mariana)
+
+    assert response.status_code == 200
+    assert response.data == {'message': 'Listo, ya eres parte de Barbería Sol.'}
+    assert Professional.objects.get(user=mariana).business == shop
+
+
+def test_the_owner_opening_their_own_whatsapp_link_does_not_use_it_up(shop):
+    token, _ = invite_open(shop)
+
+    response = accept_logged_in(token, shop.owner)
+
+    assert response.status_code == 400
+    assert response.data['error'].startswith('Ya estás en el equipo de Barbería Sol.')
+    assert not Professional.objects.filter(user=shop.owner).exists()
+    assert still_open(token)
+    assert join_open(token).status_code == 201
+
+
+def test_someone_already_on_the_team_does_not_use_it_up_either(shop):
+    member = ProfessionalFactory(business=shop)
+    token, _ = invite_open(shop)
+
+    response = accept_logged_in(token, member.user)
+
+    assert response.status_code == 400
+    assert still_open(token)
+
+
+def test_a_removed_member_cannot_come_back_with_a_whatsapp_link(shop):
+    """Coming back is the owner's call: a link meant for someone else, seen in a group chat,
+    must not bring back the access (and the clients' data) the owner took away."""
+    former = ProfessionalFactory(business=shop)
+    former.is_active = False
+    former.save()
+    token, _ = invite_open(shop)
+
+    response = accept_logged_in(token, former.user)
+
+    assert response.status_code == 400
+    assert response.data['error'] == (
+        'Ya estuviste en el equipo de Barbería Sol. Para volver, pídele a Ana que te invite '
+        'con tu correo.'
+    )
+    former.refresh_from_db()
+    assert not former.is_active
+    assert still_open(token)
+
+
+def test_someone_working_in_another_business_cannot_join_by_whatsapp(shop):
+    elsewhere = ProfessionalFactory()
+    token, _ = invite_open(shop)
+
+    response = accept_logged_in(token, elsewhere.user)
+
+    assert response.status_code == 400
+    assert 'otro negocio' in response.data['error']
+    assert still_open(token)
+
+
+def test_a_whatsapp_link_works_only_once(shop):
+    token, _ = invite_open(shop)
+    assert join_open(token).status_code == 201
+    assert join_open(token, email='otra@example.com').status_code == 404
+    assert accept_logged_in(token, UserFactory()).status_code == 404
+
+
+def test_sending_a_whatsapp_invitation_again_gives_a_new_link_and_no_email(
+    shop, mailoutbox, django_capture_on_commit_callbacks
+):
+    old, data = invite_open(shop)
+
+    with django_capture_on_commit_callbacks(execute=True):
+        response = shop.owner_client.post(f'/api/businesses/me/invitations/{data["id"]}/resend/')
+
+    assert response.status_code == 200
+    assert response.data['name'] == 'Mariana'
+    new = response.data['link'].rsplit('/', 1)[-1]
+    assert not still_open(old)
+    assert mailoutbox == []
+    assert join_open(new).status_code == 201
+
+
+def test_an_owner_who_also_works_here_does_not_use_it_up(shop):
+    assert (
+        shop.owner_client.post(
+            '/api/businesses/me/professionals/', {'email': shop.owner.email}, format='json'
+        ).status_code
+        == 201
+    )
+    token, _ = invite_open(shop)
+
+    assert accept_logged_in(token, shop.owner).status_code == 400
+    assert still_open(token)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_two_people_opening_the_same_whatsapp_link_at_once_make_one_account():
+    business = BusinessFactory()
+    link = (
+        client_for(business.owner)
+        .post('/api/businesses/me/invitations/', {'name': 'Mariana'}, format='json')
+        .data['link']
+    )
+    token = link.rsplit('/', 1)[-1]
+    start = threading.Barrier(2, timeout=10)
+    codes = []
+
+    def tap(email):
+        try:
+            start.wait()
+            codes.append(join_open(token, email=email).status_code)
+        finally:
+            connection.close()
+
+    taps = [
+        threading.Thread(target=tap, args=(email,))
+        for email in ('mariana@example.com', 'intrusa@example.com')
+    ]
+    for thread in taps:
+        thread.start()
+    for thread in taps:
+        thread.join()
+
+    assert sorted(codes) == [201, 404]
+    assert Professional.objects.filter(business=business).count() == 1
+    # The one who arrived second has no half-made account left behind
+    assert (
+        User.objects.filter(email__in=['mariana@example.com', 'intrusa@example.com']).count() == 1
+    )
+
+
+def test_creating_accounts_from_an_open_link_has_the_sign_up_limit(shop, monkeypatch):
+    """Otherwise an open link would be a faster way to ask "does this email have an account?"."""
+    from users.views import RegisterThrottle
+
+    monkeypatch.setattr(RegisterThrottle, 'THROTTLE_RATES', {'register': '2/hour'})
+    UserFactory(email='mariana@example.com')
+    token, _ = invite_open(shop)
+
+    codes = [join_open(token).status_code for _ in range(3)]
+
+    assert codes == [400, 400, 429]
+
+
+def test_an_accepted_email_invitation_also_forgets_the_name_and_email(shop):
+    token, _ = invite(shop)
+    accept_new(token)
+    assert Invitation.objects.values_list('name', 'email').get() == ('', '')

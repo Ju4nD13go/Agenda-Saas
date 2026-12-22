@@ -10,6 +10,9 @@ import { Button } from './components/ui/button'
 // Auth
 import LoginPage from './pages/auth/LoginPage'
 import RegisterPage from './pages/auth/RegisterPage'
+import ForgotPasswordPage from './pages/auth/ForgotPasswordPage'
+import ResetPasswordPage from './pages/auth/ResetPasswordPage'
+import ConfirmEmailPage from './pages/auth/ConfirmEmailPage'
 
 // Dashboard
 import DashboardLayout from './components/layout/DashboardLayout'
@@ -80,6 +83,10 @@ export default function App() {
           <Route path="/register" element={<PublicRoute><RegisterPage /></PublicRoute>} />
           <Route path="/book/:slug" element={<BookingPage />} />
           <Route path="/invitacion/:token" element={<SessionGate><InvitationPage /></SessionGate>} />
+          {/* Links we email: they work with or without a session open */}
+          <Route path="/recuperar-clave" element={<ForgotPasswordPage />} />
+          <Route path="/recuperar-clave/:uid/:token" element={<ResetPasswordPage />} />
+          <Route path="/confirmar-correo/:token" element={<ConfirmEmailPage />} />
 
           {/* Rutas privadas */}
           <Route path="/dashboard" element={<PrivateRoute><DashboardLayout /></PrivateRoute>}>

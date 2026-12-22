@@ -14,6 +14,8 @@ from rest_framework.throttling import SimpleRateThrottle
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from core.tenancy import business_view, membership_of
+from core.throttles import PerIPThrottle
+from users.emails import queue_verification
 from users.models import User
 from users.serializers import RegisterSerializer
 from users.session import set_refresh_cookie
@@ -308,14 +310,6 @@ def invitation_resend(request, pk):
 # --- Invitations: the invited person's side (public, by token) ---------------------------
 
 
-class PerIPThrottle(SimpleRateThrottle):
-    """Per IP, logged in or not. The IP comes from REMOTE_ADDR, or from X-Forwarded-For only
-    as far as NUM_PROXIES trusted proxies say, so a client can't make up a new one each time."""
-
-    def get_cache_key(self, request, view):
-        return self.cache_format % {'scope': self.scope, 'ident': self.get_ident(request)}
-
-
 class InvitationViewThrottle(PerIPThrottle):
     scope = 'invitation_view'  # opening the link; reloads count, so it is generous
 
@@ -400,6 +394,7 @@ def invitation_accept(request, token):
     except invites.InvitationError as error:
         return Response({'error': str(error)}, status=status.HTTP_400_BAD_REQUEST)
 
+    queue_verification(user)
     # Same session as logging in: access token in the body, refresh token in the cookie
     refresh = RefreshToken.for_user(user)
     response = Response({'access': str(refresh.access_token)}, status=status.HTTP_201_CREATED)

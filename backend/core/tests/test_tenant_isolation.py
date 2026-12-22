@@ -57,6 +57,11 @@ NOT_TENANT_DATA = {
     'logout',
     'invitation_public',  # by secret token, no business from the client
     'invitation_accept',
+    # Account links by secret token; they act only on the account the token belongs to
+    'password_forgot',
+    'password_reset',
+    'confirm_email',
+    'confirm_email_resend',  # only the caller's own account
 }
 
 

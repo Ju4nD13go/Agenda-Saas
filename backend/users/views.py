@@ -1,11 +1,29 @@
-from rest_framework import status
-from rest_framework.decorators import api_view, permission_classes
+import hashlib
+
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
+from django.utils import timezone
+from django.views.decorators.cache import never_cache
+from rest_framework import serializers, status
+from rest_framework.decorators import (
+    api_view,
+    parser_classes,
+    permission_classes,
+    throttle_classes,
+)
+from rest_framework.parsers import JSONParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from core.tenancy import membership_of
+from core.throttles import PerIPThrottle, PerUserThrottle
 
+from . import tokens
+from .emails import queue_password_reset, queue_verification
+from .models import User
 from .serializers import RegisterSerializer
+from .session import set_refresh_cookie
 
 
 @api_view(['POST'])
@@ -14,6 +32,7 @@ def register(request):
     serializer = RegisterSerializer(data=request.data)
     if serializer.is_valid():
         user = serializer.save()
+        queue_verification(user)
         return Response(
             {'message': 'Usuario creado exitosamente', 'email': user.email},
             status=status.HTTP_201_CREATED,
@@ -31,8 +50,142 @@ def me(request):
         {
             'email': request.user.email,
             'full_name': request.user.get_full_name(),
+            'email_verified': request.user.email_verified_at is not None,
             'role': membership.role if membership else None,
             'business_name': membership.business.name if membership else None,
             'professional_id': professional.pk if professional else None,
         }
     )
+
+
+# --- Forgotten password ------------------------------------------------------------------
+
+LINK_EXPIRED = 'Este enlace ya no sirve. Pide uno nuevo.'
+LINK_SENT = 'Si hay una cuenta con ese correo, te enviamos un enlace para crear una clave nueva.'
+
+
+class EmailField(serializers.Serializer):
+    email = serializers.EmailField(
+        max_length=254,
+        error_messages={
+            'invalid': 'Escribe un correo completo, como nombre@gmail.com.',
+            'blank': 'Escribe tu correo.',
+            'required': 'Escribe tu correo.',
+        },
+    )
+
+
+class PasswordForgotThrottle(PerIPThrottle):
+    scope = 'password_forgot'
+
+
+class PasswordForgotEmailThrottle(PerIPThrottle):
+    """Per email, whoever asks: nobody can fill someone's inbox with these emails."""
+
+    scope = 'password_forgot_email'
+
+    def get_cache_key(self, request, view):
+        email = request.data.get('email') if isinstance(request.data, dict) else None
+        if not isinstance(email, str) or not email.strip():
+            return None
+        ident = hashlib.sha256(email.strip().lower().encode()).hexdigest()
+        return self.cache_format % {'scope': self.scope, 'ident': ident}
+
+
+class PasswordResetThrottle(PerIPThrottle):
+    scope = 'password_reset'
+
+
+@never_cache
+@api_view(['POST'])
+@permission_classes([AllowAny])
+@throttle_classes([PasswordForgotThrottle, PasswordForgotEmailThrottle])
+@parser_classes([JSONParser])
+def password_forgot(request):
+    """Same answer whether the account exists or not, so nobody can find out who has one."""
+    serializer = EmailField(data=request.data if isinstance(request.data, dict) else {})
+    if not serializer.is_valid():
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    user = User.objects.filter(
+        email__iexact=serializer.validated_data['email'], is_active=True
+    ).first()
+    if user is not None:
+        queue_password_reset(user)
+    return Response({'message': LINK_SENT})
+
+
+@never_cache
+@api_view(['POST'])
+@permission_classes([AllowAny])
+@throttle_classes([PasswordResetThrottle])
+@parser_classes([JSONParser])
+def password_reset(request):
+    data = request.data if isinstance(request.data, dict) else {}
+    user = tokens.user_from_password_link(data.get('uid', ''), data.get('token', ''))
+    if user is None:
+        return Response({'error': LINK_EXPIRED}, status=status.HTTP_400_BAD_REQUEST)
+
+    password = data.get('password')
+    if not isinstance(password, str) or not password:
+        return Response(
+            {'password': ['Escribe tu clave nueva.']}, status=status.HTTP_400_BAD_REQUEST
+        )
+    try:
+        validate_password(password, user=user)
+    except ValidationError as error:
+        return Response({'password': error.messages}, status=status.HTTP_400_BAD_REQUEST)
+
+    # A new password hash ends every other session (CHECK_REVOKE_TOKEN) and the link itself
+    user.set_password(password)
+    # Opening a link we emailed proves the address is theirs
+    user.email_verified_at = user.email_verified_at or timezone.now()
+    user.save(update_fields=['password', 'email_verified_at'])
+
+    refresh = RefreshToken.for_user(user)
+    response = Response({'access': str(refresh.access_token)})
+    set_refresh_cookie(response, refresh)
+    return response
+
+
+# --- Confirming the email ----------------------------------------------------------------
+
+ALREADY_CONFIRMED = 'Tu correo ya estaba confirmado.'
+
+
+class ConfirmEmailThrottle(PerIPThrottle):
+    scope = 'email_confirm'
+
+
+class ConfirmEmailResendThrottle(PerUserThrottle):
+    scope = 'email_confirm_resend'
+
+
+@never_cache
+@api_view(['POST'])
+@permission_classes([AllowAny])  # the link may be opened on a phone with no session
+@throttle_classes([ConfirmEmailThrottle])
+@parser_classes([JSONParser])
+def confirm_email(request):
+    data = request.data if isinstance(request.data, dict) else {}
+    user = tokens.user_from_verification_link(data.get('token', ''))
+    if user is None:
+        return Response(
+            {'error': 'Este enlace ya no sirve. Pide uno nuevo desde tu cuenta.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    updated = User.objects.filter(pk=user.pk, email_verified_at=None).update(
+        email_verified_at=timezone.now()
+    )
+    if not updated:
+        return Response({'message': ALREADY_CONFIRMED})
+    return Response({'message': '¡Listo! Tu correo está confirmado.'})
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@throttle_classes([ConfirmEmailResendThrottle])
+def confirm_email_resend(request):
+    if request.user.email_verified_at is not None:
+        return Response({'message': ALREADY_CONFIRMED})
+    queue_verification(request.user)
+    return Response({'message': f'Te enviamos un enlace nuevo a {request.user.email}.'})

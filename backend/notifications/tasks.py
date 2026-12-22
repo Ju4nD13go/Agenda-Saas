@@ -7,8 +7,10 @@ django-tasks-db backend), so there is no Redis or Celery to operate.
 from django.tasks import task
 
 from appointments.models import Appointment
+from users import tokens
+from users.models import User
 
-from .services import send_confirmation
+from .services import send_confirmation, send_email_verification, send_password_reset
 
 
 @task
@@ -23,3 +25,21 @@ def send_booking_confirmation(appointment_id):
     if appointment.notifications.filter(type='confirmation', status='sent').exists():
         return  # already sent (the task ran twice)
     send_confirmation(appointment)
+
+
+# Account emails get only the account id: the link is made here, in the worker, so it is
+# never stored in the task table.
+
+
+@task
+def send_password_reset_email(user_id):
+    user = User.objects.filter(pk=user_id, is_active=True).first()
+    if user is not None:
+        send_password_reset(user, tokens.password_reset_link(user))
+
+
+@task
+def send_verification_email(user_id):
+    user = User.objects.filter(pk=user_id, is_active=True, email_verified_at=None).first()
+    if user is not None:
+        send_email_verification(user, tokens.verification_link(user))

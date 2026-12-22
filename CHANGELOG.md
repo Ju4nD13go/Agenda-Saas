@@ -16,6 +16,8 @@
 - Quien recibe la invitación crea su cuenta desde el enlace (o inicia sesión si ya tiene una) y entra directo a "Mi agenda".
 - Si una invitación vence sin respuesta, "Tu equipo" lo avisa y puedes enviarla de nuevo con un clic.
 - "Yo también atiendo clientes": el dueño se suma como profesional con un clic.
+- "¿Olvidaste tu contraseña?" en el inicio de sesión: llega un correo con un enlace para crear una clave nueva (sirve 1 hora y una sola vez) y la persona entra directo a su cuenta.
+- Al crear una cuenta llega un correo para confirmar que el correo es real. Mientras tanto, el panel muestra un aviso con "Enviar de nuevo"; no se bloquea nada.
 
 ### Seguridad
 
@@ -24,6 +26,7 @@
 - La base de datos guarda solo el identificador de cada sesión, nunca la llave completa.
 - Un profesional no puede ver ni cambiar las citas de sus compañeros ni los datos de otro negocio. Si el dueño lo desactiva, pierde el acceso al panel.
 - Nadie entra a un equipo sin aceptar: el dueño ya no puede agregar directamente a otra persona. Del enlace solo se guarda una huella (hash), y la página pública de la invitación tiene un límite de intentos.
+- Recuperar la contraseña no revela si un correo tiene cuenta, tiene límite de intentos por visitante y por correo, y al cambiarla se cierran las demás sesiones. Los enlaces no se guardan en la base de datos.
 
 ### Para desarrollo
 

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate, useLocation, Link } from 'react-router-dom'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import toast from 'react-hot-toast'
@@ -23,11 +23,12 @@ export default function LoginPage() {
   const fromInvitation = nextPage(search) !== '/dashboard'
   const [loading, setLoading] = useState(false)
 
-  const { register, handleSubmit, formState: { errors } } = useForm({
+  const { register, handleSubmit, control, formState: { errors } } = useForm({
     resolver: zodResolver(schema),
     // Coming from an invitation, the email is already known
     defaultValues: { email: new URLSearchParams(search).get('email') ?? '' },
   })
+  const email = useWatch({ control, name: 'email' })
 
   const onSubmit = async (data) => {
     setLoading(true)
@@ -80,6 +81,16 @@ export default function LoginPage() {
                 {...register('password')}
               />
               {errors.password && <p className="text-sm text-red-600">{errors.password.message}</p>}
+              {/* The email goes in the router state, not the address, so it stays out of logs */}
+              <div className="flex justify-end">
+                <Link
+                  to="/recuperar-clave"
+                  state={{ email: email?.trim() ?? '' }}
+                  className="py-2 text-sm font-semibold text-blue-600 hover:underline"
+                >
+                  ¿Olvidaste tu contraseña?
+                </Link>
+              </div>
             </div>
             <Button type="submit" className="w-full" disabled={loading}>
               {loading ? 'Iniciando sesión...' : 'Iniciar sesión'}

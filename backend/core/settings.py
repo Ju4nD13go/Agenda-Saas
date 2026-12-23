@@ -45,6 +45,8 @@ INSTALLED_APPS = [
     'django_tasks_db',
     'rest_framework_simplejwt.token_blacklist',
     'corsheaders',
+    'drf_spectacular',  # describes the API (openapi.yaml) for the TypeScript client
+    'drf_spectacular_sidecar',  # Swagger UI's files, so /api/docs/ loads no outside JS
     # Project apps
     'users',
     'businesses',
@@ -149,6 +151,7 @@ AUTH_USER_MODEL = 'users.User'
 
 # Django REST Framework
 REST_FRAMEWORK = {
+    'DEFAULT_SCHEMA_CLASS': 'core.openapi.AgendaSchema',  # see core/openapi.py
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ),
@@ -179,6 +182,22 @@ REST_FRAMEWORK = {
     # Proxies in front of Django that set X-Forwarded-For (0 = use the connection's IP).
     # Set it to the real number in production, or rate limits can be dodged or shared.
     'NUM_PROXIES': config('NUM_PROXIES', default=0, cast=int),
+}
+
+# The API description (openapi.yaml): the frontend generates its TypeScript client from it.
+# After changing a view or a serializer, regenerate it (see CLAUDE.md).
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'Agenda SaaS API',
+    'VERSION': 'beta',
+    # Paths without /api, as the frontend calls them (its axios instance adds /api)
+    'SCHEMA_PATH_PREFIX': '/api',
+    'SCHEMA_PATH_PREFIX_TRIM': True,
+    'SERVERS': [{'url': '/api'}],
+    # What the client sends and what it gets back are separate types (no read-only ids to send)
+    'COMPONENT_SPLIT_REQUEST': True,
+    'SERVE_INCLUDE_SCHEMA': False,
+    'SWAGGER_UI_DIST': 'SIDECAR',
+    'SWAGGER_UI_FAVICON_HREF': 'SIDECAR',
 }
 
 # Shared by every server process, so rate limits count once and a deploy doesn't reset them.

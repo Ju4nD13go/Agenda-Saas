@@ -103,8 +103,13 @@ npm run lint && npm run test && npm run build
 - Los cambios de estado de una cita todavía no quedan en un registro de auditoría (regla 6); ahora también los hacen los profesionales en sus citas.
 - El cliente final no recibe ninguna notificación.
 - Un correo de nueva cita que falla (Resend caído) queda como `failed` y no se reintenta solo.
-- Las sesiones cerradas se acumulan en la tabla de `token_blacklist`; falta la tarea diaria `flushexpiredtokens` (issue #30, semana 8).
-- Login sin límite de intentos (throttling en esta semana).
+- Las sesiones cerradas se acumulan en `token_blacklist` y los contadores vencidos de los límites en `django_cache`; faltan las tareas diarias `flushexpiredtokens` y borrar esos contadores (issue #30, semana 8).
+- En producción, `NUM_PROXIES` debe ser el número real de proxies delante del backend y el backend solo debe aceptar tráfico que pase por ellos. Si no, los límites por IP cuentan a todos como una sola persona o se pueden esquivar (issue #30).
+- Hasta Turnstile (semana 6), la reserva pública solo tiene el límite de 10 por hora por IP: no hay tope por negocio ni por teléfono.
+- **Bloquea abrir la app a negocios o clientes reales:** la reserva no guarda la autorización de Habeas Data (regla 8), no hay aviso de privacidad, ni forma de borrar los datos de un cliente, ni plazo para conservarlos (semana 6).
+- Un correo sin confirmar sirve para recuperar la cuenta (un error como `gmial.com` deja la cuenta en manos de quien controle ese dominio), y el dueño no puede corregir su correo. El correo se confirma con solo abrir el enlace (semana 4, primero).
+- Al llenarse, la caché de PostgreSQL borra contadores vigentes en orden alfabético: con muchas IP se pueden reiniciar los límites del login y de las invitaciones (semana 4, primero).
+- Producción (#30): faltan HTTPS forzado, HSTS, cookies `Secure` del admin y límite de intentos en su login, y que el backend no arranque sin `RESEND_API_KEY` (si no, los enlaces de contraseña saldrían en los logs).
 - El frontend no tiene pruebas y tiene 5 páginas vacías.
 - No hay pantalla para crear el negocio: una cuenta nueva ve "Tu cuenta todavía no está en un negocio" hasta que exista el onboarding.
 - El acceso sale de `Membership`, pero los correos aún van a `Business.owner` (en el admin ya no se puede cambiar el dueño).

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Equipo · panel del dueño</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0E6B63}a:hover{color:#0A4F49}
+.card{background:#FFFFFF;border:1px solid #E7E2D9;border-radius:16px}
+.lbl{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:#1B1A17}
+.inp{height:44px;box-sizing:border-box;border:1px solid #D9D2C6;border-radius:12px;padding:0 14px;font:400 15px Inter,sans-serif;color:#1B1A17;background:#FFFFFF;width:100%}
+
+</style>
+</helmet>
+<div style="min-height: 1000px; background: #FAF8F4; font-family: Inter, sans-serif; color: #1B1A17; display: flex; flex-wrap: wrap">
+<nav aria-label="Menú principal" style="flex: 1 1 232px; max-width: 100%; box-sizing: border-box; background: #FFFFFF; border-right: 1px solid #E7E2D9; padding: 22px 16px; display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 0 8px">
+<div style="width: 34px; height: 34px; border-radius: 10px; background: {{primary}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="3.5"></rect><path d="M8 2.5v4M16 2.5v4M8.5 13.5l2.5 2.5 4.5-5"></path></svg></div>
+<span style="font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 20px">agenda</span>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid #E7E2D9; border-radius: 12px">
+<div style="width: 32px; height: 32px; border-radius: 9px; background: #1F3A5F; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">LE</div>
+<div style="display: flex; flex-direction: column; min-width: 0"><span style="font-size: 14px; font-weight: 600">Barbería La Esquina</span><span style="font-size: 12px; color: #6B675F">Dueño</span></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<a href="Agenda.dc.html" style="height: 42px; border-radius: 10px; color: #3F3C36; text-decoration: none; font-weight: 500; font-size: 15px; display: flex; align-items: center; gap: 12px; padding: 0 12px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="3"></rect><path d="M8 2.5v4M16 2.5v4M3 10h18"></path></svg>Agenda</a>
+<a href="Servicios.dc.html" style="height: 42px; border-radius: 10px; color: #3F3C36; text-decoration: none; font-weight: 500; font-size: 15px; display: flex; align-items: center; gap: 12px; padding: 0 12px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 3l12 18M18 3L6 21"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="18" r="3"></circle></svg>Servicios</a>
+<a href="Equipo.dc.html" aria-current="page" style="height: 42px; border-radius: 10px; background: #E3F1EE; color: #0A4F49; text-decoration: none; font-weight: 600; font-size: 15px; display: flex; align-items: center; gap: 12px; padding: 0 12px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6 6 0 0 1 3.5 5.5"></path></svg>Equipo</a>
+<a href="Reportes.dc.html" style="height: 42px; border-radius: 10px; color: #3F3C36; text-decoration: none; font-weight: 500; font-size: 15px; display: flex; align-items: center; gap: 12px; padding: 0 12px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Reportes</a>
+<a href="Ajustes.dc.html" style="height: 42px; border-radius: 10px; color: #3F3C36; text-decoration: none; font-weight: 500; font-size: 15px; display: flex; align-items: center; gap: 12px; padding: 0 12px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"></path></svg>Ajustes</a>
+</div>
+<div style="margin-top: auto; background: #F3EFE8; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 13px; font-weight: 600">Tu link de reservas</span>
+<span style="font-size: 13px; color: #3F3C36; word-break: break-all">agenda.co/la-esquina</span>
+<div style="display: flex; gap: 8px">
+<button type="button" style="flex: 1; height: 38px; border: 1px solid #D9D2C6; border-radius: 10px; background: #FFFFFF; font: 600 13px Inter, sans-serif; color: #1B1A17">Copiar</button>
+<button type="button" style="flex: 1; height: 38px; border: 1px solid #D9D2C6; border-radius: 10px; background: #FFFFFF; font: 600 13px Inter, sans-serif; color: #1B1A17">Ver QR</button>
+</div>
+</div>
+</nav>
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 24px 32px 32px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 4px; margin-right: auto">
+<h1 style="margin: 0; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 28px; letter-spacing: -0.02em">Equipo</h1>
+<span style="font-size: 14px; color: #6B675F">3 profesionales · 1 invitación pendiente</span>
+</div>
+<button type="button" style="height: 44px; padding: 0 18px; border: none; border-radius: 12px; background: {{primary}}; color: #FFFFFF; font: 600 15px Inter, sans-serif; display: flex; align-items: center; gap: 8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Invitar profesional</button>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px">
+<div class="card" style="padding: 18px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 0 0 2px #0E6B63">
+<div style="display: flex; align-items: center; gap: 12px">
+<span style="width: 48px; height: 48px; border-radius: 50%; background: #1F3A5F; color: #FFFFFF; font-weight: 700; font-size: 15px; display: flex; align-items: center; justify-content: center">CA</span>
+<div style="display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0"><span style="font-weight: 600; font-size: 16px">Camilo Rosero</span><span style="font-size: 13px; color: #6B675F">Dueño · Barbero</span></div>
+<span style="font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: #E3F1EE; color: #0A4F49">Activo</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #3F3C36"><span>Lun a sáb · 9:00 a. m. – 7:00 p. m.</span><span>4 servicios</span></div>
+<div style="display: flex; gap: 8px"><button type="button" style="flex: 1; height: 40px; border: 1px solid #D9D2C6; border-radius: 10px; background: #FFFFFF; font: 600 14px Inter, sans-serif; color: #1B1A17">Horario</button><button type="button" style="flex: 1; height: 40px; border: 1px solid #D9D2C6; border-radius: 10px; background: #FFFFFF; font: 600 14px Inter, sans-serif; color: #1B1A17">Servicios</button></div>
+</div>
+<div class="card" style="padding: 18px; display: flex; flex-direction: column; gap: 14px; ">
+<div style="display: flex; align-items: center; gap: 12px">
+<span style="width: 48px; height: 48px; border-radius: 50%; background: #EFEAE2; color: #57534C; font-weight: 700; font-size: 15px; display: flex; align-items: center; justify-content: center">SE</span>
+<div style="display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0"><span style="font-weight: 600; font-size: 16px">Sebastián Paz</span><span style="font-size: 13px; color: #6B675F">Barbero</span></div>
+<span style="font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: #E3F1EE; color: #0A4F49">Activo</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #3F3C36"><span>Lun a vie · 10:00 a. m. – 6:00 p. m.</span><span>4 servicios</span></div>
+<div style="display: flex; gap: 8px"><button type="button" style="flex: 1; height: 40px; border: 1px solid #D9D2C6; border-radius: 10px; background: #FFFFFF; font: 600 14px Inter, sans-serif; color: #1B1A17">Horario</button><button type="button" style="flex: 1; height: 40px; border: 1px solid #D9D2C6; border-radius: 10px; background: #FFFFFF; font: 600 14px Inter, sans-serif; color: #1B1A17">Servicios</button></div>
+</div>
+<div class="card" style="padding: 18px; display: flex; flex-direction: column; gap: 14px; ">
+<div style="display: flex; align-items: center; gap: 12px">
+<span style="width: 48px; height: 48px; border-radius: 50%; background: #F3E4EA; color: #7A2645; font-weight: 700; font-size: 15px; display: flex; align-items: center; justify-content: center">LA</span>
+<div style="display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0"><span style="font-weight: 600; font-size: 16px">Laura Bravo</span><span style="font-size: 13px; color: #6B675F">Estilista</span></div>
+<span style="font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: #E3F1EE; color: #0A4F49">Activo</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #3F3C36"><span>Mar a sáb · 9:00 a. m. – 5:00 p. m.</span><span>4 servicios</span></div>
+<div style="display: flex; gap: 8px"><button type="button" style="flex: 1; height: 40px; border: 1px solid #D9D2C6; border-radius: 10px; background: #FFFFFF; font: 600 14px Inter, sans-serif; color: #1B1A17">Horario</button><button type="button" style="flex: 1; height: 40px; border: 1px solid #D9D2C6; border-radius: 10px; background: #FFFFFF; font: 600 14px Inter, sans-serif; color: #1B1A17">Servicios</button></div>
+</div>
+<div style="border: 2px dashed #D9D2C6; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 12px"><span style="width: 48px; height: 48px; border-radius: 50%; background: #F3EFE8; color: #6B675F; font-weight: 700; font-size: 15px; display: flex; align-items: center; justify-content: center">MO</span><div style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600; font-size: 16px">Mariana Ortiz</span><span style="font-size: 13px; color: #8A4B06">Invitación pendiente</span></div></div>
+<span style="font-size: 14px; color: #3F3C36">Enviada por WhatsApp hace 2 días. Entra cuando acepte desde su enlace.</span>
+<div style="display: flex; gap: 8px"><button type="button" style="flex: 1; height: 40px; border: 1px solid #D9D2C6; border-radius: 10px; background: #FFFFFF; font: 600 14px Inter, sans-serif; color: #1B1A17">Reenviar</button><button type="button" style="flex: 1; height: 40px; border: 1px solid #D9D2C6; border-radius: 10px; background: #FFFFFF; font: 600 14px Inter, sans-serif; color: #1B1A17">Copiar enlace</button></div>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+<section class="card" style="flex: 999 1 480px; min-width: 0; padding: 20px; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px"><h2 style="margin: 0; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 18px; font-weight: 700">Horario de Camilo</h2><span style="font-size: 13px; color: #6B675F">Tus clientes solo ven horas dentro de este horario</span></div>
+<div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid #F1ECE4"><button type="button" role="switch" aria-checked="true" aria-label="Trabaja el Lunes" style="flex: none; width: 44px; height: 24px; border: none; border-radius: 999px; background: {{primary}}; position: relative; padding: 0"><span style="position: absolute; top: 2px; left: 22px; width: 20px; height: 20px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,0.2)"></span></button><span style="width: 92px; font-weight: 600; font-size: 15px">Lunes</span><select class="inp" aria-label="Lunes desde" style="width: 140px"><option>9:00 a. m.</option></select><span style="color: #6B675F">a</span><select class="inp" aria-label="Lunes hasta" style="width: 140px"><option>7:00 p. m.</option></select></div><div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid #F1ECE4"><button type="button" role="switch" aria-checked="true" aria-label="Trabaja el Martes" style="flex: none; width: 44px; height: 24px; border: none; border-radius: 999px; background: {{primary}}; position: relative; padding: 0"><span style="position: absolute; top: 2px; left: 22px; width: 20px; height: 20px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,0.2)"></span></button><span style="width: 92px; font-weight: 600; font-size: 15px">Martes</span><select class="inp" aria-label="Martes desde" style="width: 140px"><option>9:00 a. m.</option></select><span style="color: #6B675F">a</span><select class="inp" aria-label="Martes hasta" style="width: 140px"><option>7:00 p. m.</option></select></div><div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid #F1ECE4"><button type="button" role="switch" aria-checked="true" aria-label="Trabaja el Miércoles" style="flex: none; width: 44px; height: 24px; border: none; border-radius: 999px; background: {{primary}}; position: relative; padding: 0"><span style="position: absolute; top: 2px; left: 22px; width: 20px; height: 20px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,0.2)"></span></button><span style="width: 92px; font-weight: 600; font-size: 15px">Miércoles</span><select class="inp" aria-label="Miércoles desde" style="width: 140px"><option>9:00 a. m.</option></select><span style="color: #6B675F">a</span><select class="inp" aria-label="Miércoles hasta" style="width: 140px"><option>7:00 p. m.</option></select></div><div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid #F1ECE4"><button type="button" role="switch" aria-checked="true" aria-label="Trabaja el Jueves" style="flex: none; width: 44px; height: 24px; border: none; border-radius: 999px; background: {{primary}}; position: relative; padding: 0"><span style="position: absolute; top: 2px; left: 22px; width: 20px; height: 20px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,0.2)"></span></button><span style="width: 92px; font-weight: 600; font-size: 15px">Jueves</span><select class="inp" aria-label="Jueves desde" style="width: 140px"><option>9:00 a. m.</option></select><span style="color: #6B675F">a</span><select class="inp" aria-label="Jueves hasta" style="width: 140px"><option>7:00 p. m.</option></select></div><div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid #F1ECE4"><button type="button" role="switch" aria-checked="true" aria-label="Trabaja el Viernes" style="flex: none; width: 44px; height: 24px; border: none; border-radius: 999px; background: {{primary}}; position: relative; padding: 0"><span style="position: absolute; top: 2px; left: 22px; width: 20px; height: 20px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,0.2)"></span></button><span style="width: 92px; font-weight: 600; font-size: 15px">Viernes</span><select class="inp" aria-label="Viernes desde" style="width: 140px"><option>9:00 a. m.</option></select><span style="color: #6B675F">a</span><select class="inp" aria-label="Viernes hasta" style="width: 140px"><option>7:00 p. m.</option></select></div><div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid #F1ECE4"><button type="button" role="switch" aria-checked="true" aria-label="Trabaja el Sábado" style="flex: none; width: 44px; height: 24px; border: none; border-radius: 999px; background: {{primary}}; position: relative; padding: 0"><span style="position: absolute; top: 2px; left: 22px; width: 20px; height: 20px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,0.2)"></span></button><span style="width: 92px; font-weight: 600; font-size: 15px">Sábado</span><select class="inp" aria-label="Sábado desde" style="width: 140px"><option>9:00 a. m.</option></select><span style="color: #6B675F">a</span><select class="inp" aria-label="Sábado hasta" style="width: 140px"><option>4:00 p. m.</option></select></div><div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid #F1ECE4"><button type="button" role="switch" aria-checked="false" aria-label="Trabaja el Domingo" style="flex: none; width: 44px; height: 24px; border: none; border-radius: 999px; background: #D9D2C6; position: relative; padding: 0"><span style="position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,0.2)"></span></button><span style="width: 92px; font-weight: 600; font-size: 15px">Domingo</span><span style="color: #6B675F; font-size: 14px">Descansa</span></div>
+</section>
+<section class="card" style="flex: 1 1 300px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 18px; font-weight: 700">Bloqueos próximos</h2>
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 12px; border-radius: 12px; background: repeating-linear-gradient(135deg, #F6F3EE 0 8px, #EFEAE2 8px 16px)"><span style="font-weight: 600; font-size: 15px">24 de diciembre · todo el día</span><span style="font-size: 13px; color: #57534C">Nochebuena</span></div>
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 12px; border-radius: 12px; background: repeating-linear-gradient(135deg, #F6F3EE 0 8px, #EFEAE2 8px 16px)"><span style="font-weight: 600; font-size: 15px">31 de diciembre · desde 2:00 p. m.</span><span style="font-size: 13px; color: #57534C">Fin de año</span></div>
+<button type="button" style="height: 44px; border: 1px dashed #B5AFA4; border-radius: 12px; background: transparent; font: 600 14px Inter, sans-serif; color: #0E6B63">Agregar bloqueo</button>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"primary":{"editor":"color","default":"#0E6B63","options":["#0E6B63","#2F4FB5","#6D3FC2","#1B1A17"]},"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+renderVals() {
+return { primary: this.props.primary ?? '#0E6B63', brand: this.props.brand ?? '#1F3A5F', joy: this.props.joy ?? '#E8603C' };
+}
+}
+</script>
+</body>
+</html>

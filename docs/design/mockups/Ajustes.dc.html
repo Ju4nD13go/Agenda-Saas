@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Ajustes · panel del dueño</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0E6B63}a:hover{color:#0A4F49}
+.card{background:#FFFFFF;border:1px solid #E7E2D9;border-radius:16px}
+.lbl{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:#1B1A17}
+.inp{height:44px;box-sizing:border-box;border:1px solid #D9D2C6;border-radius:12px;padding:0 14px;font:400 15px Inter,sans-serif;color:#1B1A17;background:#FFFFFF;width:100%}
+
+</style>
+</helmet>
+<div style="min-height: 1000px; background: #FAF8F4; font-family: Inter, sans-serif; color: #1B1A17; display: flex; flex-wrap: wrap">
+<nav aria-label="Menú principal" style="flex: 1 1 232px; max-width: 100%; box-sizing: border-box; background: #FFFFFF; border-right: 1px solid #E7E2D9; padding: 22px 16px; display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 0 8px">
+<div style="width: 34px; height: 34px; border-radius: 10px; background: {{primary}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="3.5"></rect><path d="M8 2.5v4M16 2.5v4M8.5 13.5l2.5 2.5 4.5-5"></path></svg></div>
+<span style="font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 20px">agenda</span>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid #E7E2D9; border-radius: 12px">
+<div style="width: 32px; height: 32px; border-radius: 9px; background: #1F3A5F; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">LE</div>
+<div style="display: flex; flex-direction: column; min-width: 0"><span style="font-size: 14px; font-weight: 600">Barbería La Esquina</span><span style="font-size: 12px; color: #6B675F">Dueño</span></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<a href="Agenda.dc.html" style="height: 42px; border-radius: 10px; color: #3F3C36; text-decoration: none; font-weight: 500; font-size: 15px; display: flex; align-items: center; gap: 12px; padding: 0 12px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="3"></rect><path d="M8 2.5v4M16 2.5v4M3 10h18"></path></svg>Agenda</a>
+<a href="Servicios.dc.html" style="height: 42px; border-radius: 10px; color: #3F3C36; text-decoration: none; font-weight: 500; font-size: 15px; display: flex; align-items: center; gap: 12px; padding: 0 12px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 3l12 18M18 3L6 21"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="18" r="3"></circle></svg>Servicios</a>
+<a href="Equipo.dc.html" style="height: 42px; border-radius: 10px; color: #3F3C36; text-decoration: none; font-weight: 500; font-size: 15px; display: flex; align-items: center; gap: 12px; padding: 0 12px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6 6 0 0 1 3.5 5.5"></path></svg>Equipo</a>
+<a href="Reportes.dc.html" style="height: 42px; border-radius: 10px; color: #3F3C36; text-decoration: none; font-weight: 500; font-size: 15px; display: flex; align-items: center; gap: 12px; padding: 0 12px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Reportes</a>
+<a href="Ajustes.dc.html" aria-current="page" style="height: 42px; border-radius: 10px; background: #E3F1EE; color: #0A4F49; text-decoration: none; font-weight: 600; font-size: 15px; display: flex; align-items: center; gap: 12px; padding: 0 12px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"></path></svg>Ajustes</a>
+</div>
+<div style="margin-top: auto; background: #F3EFE8; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 13px; font-weight: 600">Tu link de reservas</span>
+<span style="font-size: 13px; color: #3F3C36; word-break: break-all">agenda.co/la-esquina</span>
+<div style="display: flex; gap: 8px">
+<button type="button" style="flex: 1; height: 38px; border: 1px solid #D9D2C6; border-radius: 10px; background: #FFFFFF; font: 600 13px Inter, sans-serif; color: #1B1A17">Copiar</button>
+<button type="button" style="flex: 1; height: 38px; border: 1px solid #D9D2C6; border-radius: 10px; background: #FFFFFF; font: 600 13px Inter, sans-serif; color: #1B1A17">Ver QR</button>
+</div>
+</div>
+</nav>
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 24px 32px 32px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 4px; margin-right: auto">
+<h1 style="margin: 0; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 28px; letter-spacing: -0.02em">Ajustes</h1>
+<span style="font-size: 14px; color: #6B675F">Así se presenta tu negocio y así funcionan tus reservas</span>
+</div>
+
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 20px; align-items: start">
+<section class="card" style="padding: 22px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px"><h2 style="margin: 0; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 18px; font-weight: 700">Tu negocio</h2><span style="font-size: 14px; color: #6B675F">Lo que tus clientes ven en la página de reservas</span></div>
+<div style="display: flex; align-items: center; gap: 16px"><div data-picture-slot="contain" style="width: 72px; height: 72px; border-radius: 18px; background: #1F3A5F; color: #FFFFFF; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 22px; display: flex; align-items: center; justify-content: center">LE</div><div style="display: flex; flex-direction: column; gap: 6px"><button type="button" style="height: 40px; padding: 0 14px; border: 1px solid #D9D2C6; border-radius: 10px; background: #FFFFFF; font: 600 14px Inter, sans-serif; color: #1B1A17">Cambiar logo</button><span style="font-size: 12px; color: #6B675F">PNG o JPG cuadrado, mínimo 400 px</span></div></div>
+<label class="lbl">Nombre del negocio<input class="inp" value="Barbería La Esquina"></label>
+<label class="lbl">Dirección<input class="inp" value="[DIRECCIÓN DEL NEGOCIO]"></label>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px"><label class="lbl">Ciudad<input class="inp" value="Pasto"></label><label class="lbl">WhatsApp del negocio<input class="inp" type="tel" value="[NÚMERO]"></label></div>
+</section>
+<section class="card" style="padding: 22px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px"><h2 style="margin: 0; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 18px; font-weight: 700">Página de reservas</h2><span style="font-size: 14px; color: #6B675F">Tu link, tu color y tu código QR para compartir</span></div>
+<label class="lbl">Tu link<div style="display: flex; align-items: center; border: 1px solid #D9D2C6; border-radius: 12px; background: #FFFFFF; overflow: hidden"><span style="padding: 0 4px 0 14px; color: #6B675F; font-weight: 400; font-size: 15px">agenda.co/</span><input value="la-esquina" style="flex: 1; min-width: 0; height: 44px; border: none; font: 500 15px Inter, sans-serif; color: #1B1A17; outline-offset: -2px"></div></label>
+<div class="lbl" role="group" aria-label="Color de tu página">Color de tu página<div style="display: flex; gap: 12px; padding: 4px"><button type="button" aria-label="Color azul noche" aria-pressed="true" style="width: 40px; height: 40px; border: none; border-radius: 50%; background: #1F3A5F; box-shadow: 0 0 0 3px #FFFFFF, 0 0 0 5px #1B1A17;"></button><button type="button" aria-label="Color verde" aria-pressed="false" style="width: 40px; height: 40px; border: none; border-radius: 50%; background: #0E6B63; "></button><button type="button" aria-label="Color vino" aria-pressed="false" style="width: 40px; height: 40px; border: none; border-radius: 50%; background: #8A2D4F; "></button><button type="button" aria-label="Color terracota" aria-pressed="false" style="width: 40px; height: 40px; border: none; border-radius: 50%; background: #B4531F; "></button><button type="button" aria-label="Color negro" aria-pressed="false" style="width: 40px; height: 40px; border: none; border-radius: 50%; background: #1B1A17; "></button></div></div>
+<div style="display: flex; align-items: center; gap: 16px; background: #F3EFE8; border-radius: 14px; padding: 14px"><svg width="64" height="64" viewBox="0 0 8 8" role="img" aria-label="Código QR de ejemplo" shape-rendering="crispEdges"><rect width="8" height="8" fill="#FFFFFF"></rect><path fill="#1B1A17" d="M0 0h3v3H0zM5 0h3v3H5zM0 5h3v3H0zM4 4h1v1H4zM6 5h1v1H6zM5 6h1v2H5zM7 7h1v1H7zM4 1h1v2H4z"></path><path fill="#FFFFFF" d="M1 1h1v1H1zM6 1h1v1H6zM1 6h1v1H1z"></path></svg><div style="flex: 1; display: flex; flex-direction: column; gap: 4px"><span style="font-weight: 600; font-size: 15px">Código QR para tu local</span><span style="font-size: 13px; color: #57534C">Imprímelo y ponlo en el mostrador o el espejo</span></div><button type="button" style="height: 40px; padding: 0 14px; border: 1px solid #D9D2C6; border-radius: 10px; background: #FFFFFF; font: 600 14px Inter, sans-serif; color: #1B1A17">Descargar</button></div>
+</section>
+<section class="card" style="padding: 22px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px"><h2 style="margin: 0; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 18px; font-weight: 700">Reglas de reserva</h2><span style="font-size: 14px; color: #6B675F">Para que nadie te reserve a última hora sin avisar</span></div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<label class="lbl">Reservar con mínimo<select class="inp"><option>2 horas de anticipación</option></select></label>
+<label class="lbl">Reservar hasta<select class="inp"><option>30 días adelante</option></select></label>
+<label class="lbl">Cancelar gratis hasta<select class="inp"><option>4 horas antes</option></select></label>
+<label class="lbl">Tiempo entre citas<select class="inp"><option>Sin espacio extra</option></select></label>
+</div>
+</section>
+<section class="card" style="padding: 22px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px"><h2 style="margin: 0; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 18px; font-weight: 700">Avisos</h2><span style="font-size: 14px; color: #6B675F">Cuándo te avisamos a ti y a tus clientes</span></div>
+<div style="display: flex; align-items: center; gap: 14px; padding: 6px 0"><div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600; font-size: 15px">Aviso en tu celular por cada reserva nueva</span><span style="font-size: 13px; color: #6B675F">Notificación de la app instalada</span></div><button type="button" role="switch" aria-checked="true" aria-label="Aviso en tu celular por cada reserva nueva" style="flex: none; width: 44px; height: 24px; border: none; border-radius: 999px; background: {{primary}}; position: relative; padding: 0"><span style="position: absolute; top: 2px; left: 22px; width: 20px; height: 20px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,0.2)"></span></button></div><div style="display: flex; align-items: center; gap: 14px; padding: 6px 0"><div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600; font-size: 15px">Tu agenda de mañana por correo</span><span style="font-size: 13px; color: #6B675F">Todos los días a las 7:00 p. m.</span></div><button type="button" role="switch" aria-checked="true" aria-label="Tu agenda de mañana por correo" style="flex: none; width: 44px; height: 24px; border: none; border-radius: 999px; background: {{primary}}; position: relative; padding: 0"><span style="position: absolute; top: 2px; left: 22px; width: 20px; height: 20px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,0.2)"></span></button></div><div style="display: flex; align-items: center; gap: 14px; padding: 6px 0"><div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600; font-size: 15px">Recordatorio al cliente</span><span style="font-size: 13px; color: #6B675F">Por correo, 24 horas antes de su cita</span></div><button type="button" role="switch" aria-checked="true" aria-label="Recordatorio al cliente" style="flex: none; width: 44px; height: 24px; border: none; border-radius: 999px; background: {{primary}}; position: relative; padding: 0"><span style="position: absolute; top: 2px; left: 22px; width: 20px; height: 20px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,0.2)"></span></button></div><div style="display: flex; align-items: center; gap: 14px; padding: 6px 0"><div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600; font-size: 15px">Aviso cuando un cliente cancela</span><span style="font-size: 13px; color: #6B675F">Para que puedas ofrecer ese espacio</span></div><button type="button" role="switch" aria-checked="false" aria-label="Aviso cuando un cliente cancela" style="flex: none; width: 44px; height: 24px; border: none; border-radius: 999px; background: #D9D2C6; position: relative; padding: 0"><span style="position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,0.2)"></span></button></div>
+</section>
+</div>
+<div style="display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap"><button type="button" style="height: 46px; padding: 0 18px; border: 1px solid #D9D2C6; border-radius: 12px; background: #FFFFFF; font: 600 15px Inter, sans-serif; color: #1B1A17">Ver mi página</button><button type="button" style="height: 46px; padding: 0 22px; border: none; border-radius: 12px; background: {{primary}}; color: #FFFFFF; font: 600 15px Inter, sans-serif">Guardar cambios</button></div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"primary":{"editor":"color","default":"#0E6B63","options":["#0E6B63","#2F4FB5","#6D3FC2","#1B1A17"]},"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+renderVals() {
+return { primary: this.props.primary ?? '#0E6B63', brand: this.props.brand ?? '#1F3A5F', joy: this.props.joy ?? '#E8603C' };
+}
+}
+</script>
+</body>
+</html>

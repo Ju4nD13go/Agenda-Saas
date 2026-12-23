@@ -42,11 +42,14 @@ uv run python manage.py runserver          # http://localhost:8000
 uv run python manage.py db_worker          # tareas en segundo plano (correos)
 uv run pytest                              # pruebas backend
 uv run ruff check . && uv run ruff format .
+uv run python manage.py spectacular --file openapi.yaml --validate --fail-on-warn  # describe la API
 cd frontend && npm install && npm run dev  # http://localhost:5173
 npm run lint && npm run test && npm run build
 ```
 
 (El frontend todavía no tiene Vitest: `npm run test` no existe hasta que se configure.)
+
+Con `DEBUG=True`, la API se puede ver y probar en http://localhost:8000/api/docs/. En producción no se publica.
 
 ## Reglas de arquitectura (no negociables)
 
@@ -80,6 +83,7 @@ npm run lint && npm run test && npm run build
 - GitFlow: `feature/<nombre>` desde `develop` → PR a `develop` → `main` al cierre de cada semana.
 - Pruebas primero en la lógica de dominio (TDD). Un bug arreglado lleva su prueba de regresión.
 - Componentes de UI: shadcn/ui, mobile-first, accesibles (WCAG AA), modo claro y oscuro.
+- La API se describe en `backend/openapi.yaml`, y de ahí sale el cliente TypeScript del frontend. Cada vista lleva `@extend_schema` (qué recibe y qué devuelve); los errores los agrega `core/openapi.py`. Si cambias una vista o un serializador, regenera el archivo: `core/tests/test_openapi.py` falla si quedó viejo.
 
 ## Definición de "terminado"
 

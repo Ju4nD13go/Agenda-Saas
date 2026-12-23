@@ -1,5 +1,7 @@
+from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path
+from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
 from businesses.views import invitation_accept, invitation_public
 from users.session import LoginView, LogoutView, RefreshView
@@ -19,3 +21,11 @@ urlpatterns = [
     path('api/invitations/<str:token>/', invitation_public, name='invitation_public'),
     path('api/invitations/<str:token>/accept/', invitation_accept, name='invitation_accept'),
 ]
+
+if settings.DEBUG:
+    # Only while developing: see and try the API in the browser. Production does not publish it;
+    # the frontend reads the saved openapi.yaml instead.
+    urlpatterns += [
+        path('api/schema/', SpectacularAPIView.as_view(), name='api_schema'),
+        path('api/docs/', SpectacularSwaggerView.as_view(url_name='api_schema'), name='api_docs'),
+    ]

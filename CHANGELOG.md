@@ -23,6 +23,11 @@
 - Nuevo comando `manage.py unlock_login <correo>`: desbloquea un correo que tuvo muchos intentos fallidos. Los pasos para ayudar a alguien que no puede entrar están en `docs/soporte.md`.
 - Llenar la caché de los límites de intentos (por ejemplo, abriendo la página pública desde miles de direcciones) ya no borra los contadores de nadie: cuando la tabla se llena, solo se borran los que ya vencieron. Si alguien la inunda, el log del servidor lo avisa. Lo encontró la auditoría del release de la semana 3.
 
+### Para desarrollo
+
+- La API se describe sola en `backend/openapi.yaml` (OpenAPI, con drf-spectacular). Cada endpoint dice qué recibe, qué devuelve y qué errores puede dar. De ese archivo sale el cliente TypeScript del frontend. Una prueba falla si el archivo quedó viejo o si una vista no está descrita.
+- Mientras se desarrolla, la API se puede ver y probar en `/api/docs/`. En producción no se publica.
+
 ## Semana 3: cuentas y equipo (diciembre de 2026)
 
 Cada persona del equipo entra con su propia cuenta y ve solo lo suyo. Quien olvida la contraseña la recupera sola, y entrar tiene límite de intentos.

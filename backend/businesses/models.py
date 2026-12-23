@@ -45,6 +45,13 @@ class Service(models.Model):
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(duration_minutes__gte=5), name='service_lasts_at_least_5_minutes'
+            )
+        ]
+
     def __str__(self):
         return f'{self.business.name} - {self.name}'
 

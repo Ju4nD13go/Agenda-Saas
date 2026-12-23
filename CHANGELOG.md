@@ -19,6 +19,9 @@
 - Invitar solo por WhatsApp: el dueño escribe el nombre de la persona y el correo queda opcional. Le mandas el enlace por WhatsApp, y quien lo abre crea su cuenta con su propio correo (o entra con la que ya tiene). "Invitaciones enviadas" muestra el nombre y si fue "Por WhatsApp".
 - "¿Olvidaste tu contraseña?" en el inicio de sesión: llega un correo con un enlace para crear una clave nueva (sirve 1 hora y una sola vez) y la persona entra directo a su cuenta.
 - Al crear una cuenta llega un correo para confirmar que el correo es real. Mientras tanto, el panel muestra un aviso con "Enviarme el correo otra vez"; el panel funciona igual, pero los avisos de citas por correo (que llevan datos de los clientes) salen solo cuando el dueño confirma su correo.
+- Si alguien escribe mal la contraseña muchas veces seguidas, el inicio de sesión espera un rato. La pantalla le dice cómo entrar ya mismo: crear una contraseña nueva con "¿Olvidaste tu contraseña?". Entrar bien no gasta intentos, aunque uses varios dispositivos.
+- Un servicio dura al menos 5 minutos.
+- Al reservar, el celular se acepta con espacios, guiones o +57 y se guarda solo con los 10 dígitos. Si un dato de la reserva está mal escrito, la persona ve qué corregir en vez de un error.
 
 ### Seguridad
 
@@ -30,6 +33,12 @@
 - Recuperar la contraseña no revela si un correo tiene cuenta, tiene límite de intentos por visitante y por correo, y al cambiarla se cierran las demás sesiones. Los enlaces no se guardan en la base de datos ni quedan en los registros del servidor (van después del `#`).
 - El registro tiene un límite de intentos por visitante, porque ahora cada cuenta nueva recibe un correo.
 - Un enlace de invitación sin correo funciona como una llave: sirve una sola vez, para una persona nueva. Si lo abre el dueño, alguien del equipo o un profesional que el dueño quitó, se le avisa y el enlace no se gasta: quien fue quitado vuelve solo si el dueño lo invita con su correo. Crear cuentas desde ese enlace tiene el mismo límite que el registro, y al aceptarse la invitación se borran el nombre y el correo que guardaba. La pantalla le recuerda al dueño mandarlo solo a esa persona.
+- El inicio de sesión tiene límite de intentos: 30 por hora por visitante y 10 contraseñas equivocadas por hora por correo. De la IP y del correo se guarda solo una huella, nunca el dato.
+- Un visitante que ya alcanzó su límite no deja más contadores guardados, así no puede llenar la caché con correos inventados hasta borrar los contadores de todos.
+- La página pública del negocio y la reserva tienen límite de intentos: 300 consultas y 10 reservas por hora por visitante.
+- Los límites se cuentan en la base de datos, así todos los procesos del servidor ven el mismo número y un despliegue no los reinicia. Con IPv6 se cuenta por conexión (/64), no por dirección, porque una casa tiene millones de direcciones.
+- Datos raros en la reserva pública (nombres larguísimos, números donde no van, fechas a 8000 años, JSON anidado miles de veces, dígitos de otros alfabetos en el celular) responden con un mensaje claro y nunca con un error 500 (#28). Las horas libres se piden hasta un año adelante.
+- La base de datos rechaza una cita que termina cuando empieza: una cita de 0 minutos se saltaba la regla que impide cruces.
 
 ### Para desarrollo
 
@@ -38,6 +47,9 @@
 - Recordatorios con `manage.py send_reminders`, para correr con cron.
 - Modelo `Membership` (dueño o profesional) y una sola capa `core/tenancy.py` que decide el negocio de cada petición del panel. Nuevo `GET /api/users/me/`.
 - Si una persona pertenece a dos negocios, la migración se detiene y dice qué cuentas revisar.
+- Caché de Django en PostgreSQL (`DatabaseCache`, tabla `django_cache`), sin Redis. La tabla la crea `migrate`. En las pruebas se usa una caché en memoria que empieza vacía en cada prueba.
+- Reserva pública y cita manual leen la entrada con el mismo serializer (`BookingRequestSerializer`). Los errores de un campo llegan como `{campo: [mensaje]}`; los de agenda siguen como `{error: mensaje}`.
+- Si hay servicios de menos de 5 minutos o citas que terminan cuando empiezan, la migración se detiene y dice cuáles revisar.
 
 ## Semana 2: reservas confiables (diciembre de 2026)
 

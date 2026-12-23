@@ -8,12 +8,12 @@ from rest_framework.decorators import (
     throttle_classes,
 )
 from rest_framework.exceptions import Throttled
-from rest_framework.parsers import JSONParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import SimpleRateThrottle
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from core.parsers import JSONParser
 from core.tenancy import business_view, membership_of
 from core.throttles import PerIPThrottle
 from users.emails import queue_verification

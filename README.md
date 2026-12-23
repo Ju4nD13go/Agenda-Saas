@@ -37,7 +37,7 @@ Pega la clave que imprime el último comando en `SECRET_KEY` dentro de `backend/
 El resto de valores de `.env.example` ya coinciden con `docker-compose.yml`.
 
 ```bash
-uv run python manage.py migrate
+uv run python manage.py migrate          # también crea la tabla de los límites de intentos
 uv run pytest                            # todo debe salir en verde
 uv run python manage.py createsuperuser  # opcional, para entrar a /admin
 uv run python manage.py runserver        # http://localhost:8000

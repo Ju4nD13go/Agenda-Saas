@@ -1,7 +1,7 @@
 from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import DateTimeRangeField, RangeBoundary, RangeOperators
 from django.db import models
-from django.db.models import Func, Q
+from django.db.models import F, Func, Q
 
 from businesses.models import Business, Professional, Service
 
@@ -91,6 +91,11 @@ class Appointment(models.Model):
                     ('professional', RangeOperators.EQUAL),
                 ],
                 condition=Q(status__in=ACTIVE_STATUSES),
+            ),
+            # A zero-minute appointment is an empty range: it would slip past the rule above
+            models.CheckConstraint(
+                condition=Q(end_datetime__gt=F('start_datetime')),
+                name='appointment_ends_after_it_starts',
             ),
         ]
 

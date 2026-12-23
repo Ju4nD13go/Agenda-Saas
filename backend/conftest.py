@@ -15,6 +15,9 @@ def tasks_run_right_away(settings):
 
 
 @pytest.fixture(autouse=True)
-def fresh_rate_limits():
-    """Rate limits are counted in the cache; each test starts from zero."""
+def fresh_rate_limits(settings):
+    """Rate limits are counted in the cache; each test starts from zero. Tests keep them in
+    memory, so tests without the database work too; core/tests/test_throttles.py checks the
+    app's real cache, the database."""
+    settings.CACHES = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
     cache.clear()

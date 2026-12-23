@@ -153,8 +153,17 @@ REST_FRAMEWORK = {
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ),
     'DEFAULT_PERMISSION_CLASSES': ('rest_framework.permissions.IsAuthenticated',),
-    # Only for the views that opt in (the rest comes in PR F)
+    'DEFAULT_PARSER_CLASSES': (
+        'core.parsers.JSONParser',  # a body nested thousands of times is a 400, not a 500
+        'rest_framework.parsers.FormParser',
+        'rest_framework.parsers.MultiPartParser',
+    ),
+    # Only for the views that opt in. Counted in the shared cache (CACHES below)
     'DEFAULT_THROTTLE_RATES': {
+        'login': '30/hour',  # per visitor
+        'login_email': '10/hour',  # per account, from anywhere
+        'public_view': '300/hour',  # per visitor: the booking page and its free slots
+        'booking': '10/hour',  # per visitor: public bookings
         'invitation_view': '60/hour',  # per IP
         'invitation_accept': '20/hour',  # per IP
         'invitations_sent': '30/day',  # per owner: invitations and resends are emails
@@ -169,6 +178,17 @@ REST_FRAMEWORK = {
     # Proxies in front of Django that set X-Forwarded-For (0 = use the connection's IP).
     # Set it to the real number in production, or rate limits can be dodged or shared.
     'NUM_PROXIES': config('NUM_PROXIES', default=0, cast=int),
+}
+
+# Shared by every server process, so rate limits count once and a deploy doesn't reset them.
+# A table in PostgreSQL (no Redis in the beta), created by migrate (users/migrations/0005).
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
+        'LOCATION': 'django_cache',
+        # The default of 300 would let an attack from many addresses push the counts out
+        'OPTIONS': {'MAX_ENTRIES': 50_000},
+    }
 }
 
 # Session: see users/session.py

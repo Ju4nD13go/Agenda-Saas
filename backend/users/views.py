@@ -18,6 +18,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from core.parsers import JSONParser
 from core.tenancy import membership_of
 from core.throttles import PerEmailThrottle, PerIPThrottle, PerUserThrottle
+from notifications.services import send_email_changed_notice
 
 from . import tokens
 from .emails import queue_password_reset, queue_verification
@@ -238,7 +239,10 @@ def email_in_use(email):
 @never_cache
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
-@throttle_classes([ChangeEmailThrottle, ConfirmEmailResendDailyThrottle])
+# RegisterThrottle: each change emails a new address, like a sign-up, so they share the limit
+# per visitor. New accounts can't send our emails to strangers, or ask which emails have an
+# account, any faster than signing up.
+@throttle_classes([ChangeEmailThrottle, ConfirmEmailResendDailyThrottle, RegisterThrottle])
 @parser_classes([JSONParser])
 def change_email(request):
     """Fixes a mistyped email (gmial.com) while it is unconfirmed. A confirmed email is the
@@ -256,17 +260,22 @@ def change_email(request):
         return Response({'password': [WRONG_PASSWORD]}, status=status.HTTP_400_BAD_REQUEST)
 
     email = serializer.validated_data['email']
-    if email == user.email.lower():
+    if email == user.email.lower():  # capital letters alone are the same inbox
         return Response({'email': [SAME_EMAIL]}, status=status.HTTP_400_BAD_REQUEST)
     if email_in_use(email):
         return Response({'email': [EMAIL_OF_ANOTHER]}, status=status.HTTP_400_BAD_REQUEST)
-    user.email = email
     try:
         with transaction.atomic():
-            # The model leaves it unconfirmed; the old link dies (it carries the old email)
-            user.save(update_fields=['email'])
+            # Only if still unconfirmed: the old link may have been confirmed a moment ago,
+            # and the new address must not inherit that. The old link dies (it carries the
+            # old email).
+            moved = User.objects.filter(pk=user.pk, email_verified_at=None).update(email=email)
     except IntegrityError:  # another account took it a moment ago
         return Response({'email': [EMAIL_OF_ANOTHER]}, status=status.HTTP_400_BAD_REQUEST)
+    if not moved:
+        return Response({'error': ALREADY_CONFIRMED_CHANGE}, status=status.HTTP_400_BAD_REQUEST)
+    # Sent now, not queued: the task table would keep the old address
+    send_email_changed_notice(user.email, user.first_name)
     queue_verification(user)
     return Response(
         {'email': email, 'message': f'Listo. Te enviamos un enlace a {email} para confirmarlo.'}

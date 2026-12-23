@@ -22,8 +22,8 @@ CHANGE, CONFIRM, RESEND = (
 LINK = re.compile(r'/confirmar-correo/(?P<token>[\w:-]+)')
 
 
-def logged_in(user):
-    client = APIClient()
+def logged_in(user, ip='127.0.0.1'):
+    client = APIClient(REMOTE_ADDR=ip)
     client.credentials(HTTP_AUTHORIZATION=f'Bearer {RefreshToken.for_user(user).access_token}')
     return client
 
@@ -192,12 +192,11 @@ def test_it_needs_a_session():
 
 
 def test_it_has_a_limit_per_hour(ana):
-    """Each try checks the password and may send an email."""
-    client = logged_in(ana)
+    """Each try checks the password and may send an email; per account, from anywhere."""
     codes = [
-        client.post(
-            CHANGE, {'email': f'ana{n}@gmail.com', 'password': 'mala'}, format='json'
-        ).status_code
+        logged_in(ana, f'10.0.2.{n}')
+        .post(CHANGE, {'email': f'ana{n}@gmail.com', 'password': 'mala'}, format='json')
+        .status_code
         for n in range(6)
     ]
     assert codes == [400] * 5 + [429]
@@ -218,3 +217,50 @@ def test_it_shares_the_daily_limit_with_sending_the_link_again(ana, monkeypatch)
         == 200
     )
     assert client.post(RESEND).status_code == 429
+
+
+def test_confirming_at_the_same_moment_never_confirms_the_new_email(ana, monkeypatch):
+    """The old link was confirmed while the change was on its way: the change is refused,
+    instead of the new address inheriting a confirmation it never earned."""
+    from django.utils import timezone
+
+    def confirmed_meanwhile(email):
+        User.objects.filter(pk=ana.pk).update(email_verified_at=timezone.now())
+        return False
+
+    monkeypatch.setattr('users.views.email_in_use', confirmed_meanwhile)
+
+    response = change(ana, 'ana@gmail.com')
+
+    assert response.status_code == 400
+    assert 'ya está confirmado' in response.data['error']
+    ana.refresh_from_db()
+    assert ana.email == 'ana@gmial.com'
+
+
+def test_the_old_email_is_told_without_showing_the_new_one(ana, mailoutbox, settings):
+    """If it wasn't her, someone with her password moved the account: this is how she finds
+    out, and the WhatsApp button is how she gets it back."""
+    settings.SUPPORT_WHATSAPP = '573001234567'
+    change(ana, 'ana@gmail.com')
+
+    notice = next(m for m in mailoutbox if m.to == ['ana@gmial.com'] and 'cambió' in m.subject)
+    assert 'ana@gmail.com' not in notice.body
+    assert 'ana@gmail.com' not in notice.alternatives[0][0]
+    assert 'https://wa.me/573001234567?text=' in notice.body
+
+
+def test_nothing_is_told_when_nothing_changed(ana, mailoutbox):
+    change(ana, 'ana@gmail.com', password='otra-clave-cualquiera')
+    assert [m.to for m in mailoutbox] == [['ana@gmial.com']]  # only the first confirmation
+
+
+def test_it_shares_the_sign_up_limit_per_visitor(ana, monkeypatch):
+    """Each change emails a new address, like a sign-up: new accounts can't send our emails
+    to strangers faster than signing up, or ask faster which emails have an account."""
+    from users.views import RegisterThrottle
+
+    monkeypatch.setattr(RegisterThrottle, 'THROTTLE_RATES', {'register': '2/hour'})
+    # The sign-up in the fixture was the first one from this address
+    assert change(ana, 'ana@gmail.com').status_code == 200
+    assert change(ana, 'ana@hotmail.com').status_code == 429

@@ -214,6 +214,13 @@ def send_password_reset(user, link):
     )
 
 
+def support_link(message):
+    """A wa.me link to support with the message already written, or None in development
+    (a deploy without SUPPORT_WHATSAPP fails its checks, E003)."""
+    number = settings.SUPPORT_WHATSAPP
+    return f'https://wa.me/{number}?text={quote(message, safe="")}' if number else None
+
+
 def send_password_help(user):
     """Instead of a new-password link, for an email that was never confirmed: it may belong to
     someone else (a typo like gmial.com), so it must not open the account. A person helps
@@ -222,29 +229,51 @@ def send_password_help(user):
     lines = [
         f'Hola{" " + name if name else ""}:',
         'Alguien pidió una contraseña nueva para tu cuenta de Agenda. Tu correo todavía no está '
-        'confirmado, así que, para cuidar tu cuenta, no podemos cambiarla por correo.',
+        'confirmado, así que, para cuidar tu cuenta, no podemos enviarte el enlace por correo.',
     ]
-    number = settings.SUPPORT_WHATSAPP
-    if number:
-        lines.append(
-            'Escríbenos por WhatsApp y te ayudamos a entrar. Antes, comprobaremos que la '
-            'cuenta es tuya.'
-        )
-        message = (
-            f'Hola, necesito ayuda para entrar a mi cuenta de Agenda. Mi correo es {user.email}.'
-        )
-        link = f'https://wa.me/{number}?text={quote(message, safe="")}'
-    else:  # local development; a deploy without a number fails its checks (E003)
-        lines.append('Pídele ayuda al equipo de Agenda para entrar.')
-        link = None
+    link = support_link(
+        f'Hola, necesito ayuda para entrar a mi cuenta de Agenda. Mi correo es {user.email}.'
+    )
+    lines.append(
+        'Escríbenos por WhatsApp y te ayudamos a entrar. Antes, comprobaremos que la cuenta es '
+        'tuya.'
+        if link
+        else 'Pídele ayuda al equipo de Agenda para entrar.'
+    )
     return send_link_email(
         to=user.email,
         subject='Te ayudamos a entrar a Agenda',
         lines=lines,
-        button='Escribir por WhatsApp',
+        button='Escribirnos por WhatsApp',
         link=link,
         closing='Si no la pediste, ignora este correo: tu contraseña actual sigue igual.',
         kind='Password help',
+    )
+
+
+def send_email_changed_notice(old_email, first_name):
+    """To the old address after the account's email changed. If it wasn't them, someone with
+    the password moved the account, and this is how they find out. The new address is never
+    shown: it may be the stranger's."""
+    name = one_line(first_name, 30)
+    link = support_link(
+        f'Hola, alguien cambió el correo de mi cuenta de Agenda. Mi correo era {old_email}.'
+    )
+    return send_link_email(
+        to=old_email,
+        subject='El correo de tu cuenta de Agenda cambió',
+        lines=[
+            f'Hola{" " + name if name else ""}:',
+            'El correo de tu cuenta de Agenda se cambió por otro. Si fuiste tú, no tienes que '
+            'hacer nada.',
+            'Si no fuiste tú, escríbenos por WhatsApp y te ayudamos a recuperar tu cuenta.'
+            if link
+            else 'Si no fuiste tú, pídele ayuda al equipo de Agenda.',
+        ],
+        button='Escribirnos por WhatsApp',
+        link=link,
+        closing='Por seguridad, este aviso no muestra el correo nuevo.',
+        kind='Email changed notice',
     )
 
 
@@ -257,6 +286,7 @@ def send_email_verification(user, link):
             f'Hola{" " + name if name else ""}:',
             'Confirma que este es tu correo. Así te llegan los avisos de tus citas y puedes '
             'recuperar tu contraseña si la olvidas.',
+            'Si al abrirlo te pide entrar, usa tu contraseña: es para cuidar tu cuenta.',
         ],
         button='Confirmar mi correo',
         link=link,

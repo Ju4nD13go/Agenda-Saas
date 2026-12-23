@@ -18,6 +18,16 @@ Saber el correo, el nombre o lo que sale en la página pública del negocio no p
 5. **Pídele que confirme su correo apenas entre.** Desde ese momento, si vuelve a olvidar la contraseña, la recupera sola con «¿Olvidaste tu contraseña?».
 6. **Anota el caso:** quién pidió ayuda, cuándo, cómo comprobaste quién era y qué cambiaste.
 
+## Alguien dice que le cambiaron el correo
+
+Mientras el correo no esté confirmado, quien sepa la contraseña puede corregirlo desde el panel. Al correo anterior le llega el aviso «El correo de tu cuenta de Agenda cambió», que no muestra el correo nuevo. Si el dueño te escribe por ese aviso:
+
+1. **Busca la cuenta en el admin** por el nombre de la persona o del negocio, porque ya no tiene el correo que te dice. Agenda no guarda el correo anterior.
+2. **Comprueba quién es** por teléfono, como en el paso 1 de arriba.
+3. **Vuelve a poner su correo** en la cuenta (queda sin confirmar).
+4. **Pon una contraseña temporal** y díctasela en la llamada. Así quien la sabía ya no puede entrar, y se cierran las sesiones abiertas.
+5. Si hace falta, desbloquéala con `unlock_login`, pídele que confirme su correo apenas entre y **anota el caso**.
+
 ## Datos personales
 
 El chat de WhatsApp guarda el correo y lo que hablen. No pidas documentos ni datos que no necesites. Borra el chat cuando cierres el caso. El aviso de privacidad (semana 6) debe mencionar este canal.

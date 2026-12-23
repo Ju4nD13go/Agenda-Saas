@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useEffect, useId } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -18,7 +18,7 @@ const schema = z.object({
 function problem(error) {
   if (!error.response) return 'No pudimos conectarnos. Revisa tu internet e inténtalo de nuevo.'
   if (error.response.status === 429) {
-    return 'Hiciste varios intentos seguidos. Espera un rato e inténtalo de nuevo.'
+    return 'Hiciste varios intentos seguidos. Inténtalo más tarde.'
   }
   return (
     error.response.data?.error ??
@@ -36,6 +36,7 @@ export default function ChangeEmailForm({ initialEmail = '', onDone, onCancel })
     handleSubmit,
     setError,
     setValue,
+    setFocus,
     control,
     formState: { errors, touchedFields },
   } = useForm({
@@ -43,6 +44,8 @@ export default function ChangeEmailForm({ initialEmail = '', onDone, onCancel })
     defaultValues: { email: initialEmail, password: '' },
   })
   const email = useWatch({ control, name: 'email' })
+  // The button that opened the form is gone: the focus goes to the first field
+  useEffect(() => setFocus('email'), [setFocus])
 
   const save = useMutation({
     mutationFn: async (data) => (await api.post('/users/me/email/', data)).data,
@@ -66,7 +69,7 @@ export default function ChangeEmailForm({ initialEmail = '', onDone, onCancel })
   return (
     <form onSubmit={handleSubmit((data) => save.mutate(data))} className="space-y-4" noValidate>
       <div className="space-y-2">
-        <Label htmlFor={`${id}-email`}>Tu correo, bien escrito</Label>
+        <Label htmlFor={`${id}-email`}>Tu correo correcto</Label>
         <Input
           id={`${id}-email`}
           type="email"
@@ -77,6 +80,7 @@ export default function ChangeEmailForm({ initialEmail = '', onDone, onCancel })
           placeholder="nombre@gmail.com"
           className="h-11 bg-white"
           aria-invalid={!!errors.email}
+          aria-describedby={errors.email ? `${id}-email-error` : undefined}
           {...register('email')}
         />
         <EmailSuggestion
@@ -84,7 +88,7 @@ export default function ChangeEmailForm({ initialEmail = '', onDone, onCancel })
           onUse={(suggestion) => setValue('email', suggestion, { shouldValidate: true })}
         />
         {errors.email && (
-          <p role="alert" className="text-sm text-red-700">
+          <p id={`${id}-email-error`} role="alert" className="text-sm text-red-700">
             {errors.email.message}
           </p>
         )}
@@ -100,7 +104,7 @@ export default function ChangeEmailForm({ initialEmail = '', onDone, onCancel })
           {...register('password')}
         />
         <p id={`${id}-password-hint`} className="text-sm text-gray-700">
-          La misma con la que entras. Así sabemos que eres tú.
+          Por seguridad, escribe la contraseña con la que entras a Agenda.
         </p>
         {errors.password && (
           <p role="alert" className="text-sm text-red-700">

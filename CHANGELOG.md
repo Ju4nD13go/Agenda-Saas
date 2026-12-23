@@ -10,7 +10,7 @@
 - Invitar a alguien por correo requiere que tengas tu propio correo confirmado. Mientras tanto, la página "Tu equipo" no pide correo e invitas por WhatsApp como siempre.
 - ¿Escribiste mal tu correo al crear la cuenta? El aviso amarillo del panel lo nota ("¿quisiste decir…?") y te deja corregirlo con tu contraseña mientras no esté confirmado. El enlace nuevo llega al correo corregido.
 - Al escribir un correo que parece mal escrito (como `gmial.com` o `hotmail.co`), la app pregunta «¿Quisiste decir…?» y lo arregla con un toque. Nunca bloquea: si tu correo es así, sigues igual. Está al crear la cuenta, al invitar a alguien, al unirse con un enlace de WhatsApp y al corregir el correo.
-- La pantalla de confirmar el correo resalta el dominio, avisa si parece mal escrito y tiene «No, está mal escrito».
+- La pantalla de confirmar el correo resalta el dominio, avisa si parece mal escrito y deja corregirlo ahí mismo. Si el enlace ya venció, pides uno nuevo con un toque.
 
 ### Seguridad
 
@@ -18,6 +18,8 @@
 - Abrir el enlace de confirmación ya no confirma el correo por sí solo, así que los programas que revisan los enlaces de los correos no lo confirman por error.
 - Cambiar el correo de una cuenta (por ejemplo, desde el admin) deja el correo nuevo sin confirmar. Antes heredaba la confirmación del anterior.
 - Nueva variable `SUPPORT_WHATSAPP`: el número de soporte, con el indicativo del país. En producción es obligatoria (`manage.py check --deploy` la revisa).
+- Corregir el correo pide la contraseña, solo sirve mientras no esté confirmado y tiene límite: 5 intentos por hora por cuenta, además del límite diario de reenvíos y del límite del registro por visitante. Así nadie lo usa para llenar buzones ajenos.
+- Al corregir el correo, al correo anterior le llega un aviso de que cambió, sin mostrar el nuevo. Si no fue el dueño, sabe que debe escribirnos. Los pasos para ese caso están en `docs/soporte.md`.
 - Nuevo comando `manage.py unlock_login <correo>`: desbloquea un correo que tuvo muchos intentos fallidos. Los pasos para ayudar a alguien que no puede entrar están en `docs/soporte.md`.
 - Llenar la caché de los límites de intentos (por ejemplo, abriendo la página pública desde miles de direcciones) ya no borra los contadores de nadie: cuando la tabla se llena, solo se borran los que ya vencieron. Si alguien la inunda, el log del servidor lo avisa. Lo encontró la auditoría del release de la semana 3.
 

@@ -1,6 +1,8 @@
 # Cambios
 
-## Semana 3: cuentas y equipo (en curso)
+## Semana 3: cuentas y equipo (diciembre de 2026)
+
+Cada persona del equipo entra con su propia cuenta y ve solo lo suyo. Quien olvida la contraseña la recupera sola, y entrar tiene límite de intentos.
 
 ### Para los negocios
 

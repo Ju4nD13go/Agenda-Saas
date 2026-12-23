@@ -35,6 +35,16 @@ class BusinessSerializer(serializers.ModelSerializer):
 
 
 class ServiceSerializer(serializers.ModelSerializer):
+    duration_minutes = serializers.IntegerField(
+        min_value=5,
+        max_value=24 * 60,
+        error_messages={
+            'min_value': 'Un servicio dura al menos 5 minutos.',
+            'max_value': 'Un servicio dura máximo 24 horas (1440 minutos).',
+            'invalid': 'Escribe la duración en minutos, por ejemplo 30.',
+        },
+    )
+
     class Meta:
         model = Service
         fields = (

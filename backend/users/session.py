@@ -18,8 +18,7 @@ from django.db import IntegrityError, transaction
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from rest_framework import status
-from rest_framework.exceptions import AuthenticationFailed
-from rest_framework.parsers import JSONParser
+from rest_framework.exceptions import AuthenticationFailed, Throttled
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -29,9 +28,17 @@ from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, Ou
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
+from core.parsers import JSONParser
+from core.throttles import PerEmailThrottle, PerIPThrottle
+
 REFRESH_LIFETIME = settings.SIMPLE_JWT['REFRESH_TOKEN_LIFETIME']
 REPLACE_AFTER = dt.timedelta(days=1)
 ENDED = 'Tu sesión terminó. Inicia sesión de nuevo.'
+# The same words whichever limit stopped the person (their IP or the email they typed)
+TOO_MANY_LOGINS = (
+    'Hubo muchos intentos seguidos. Espera un rato o crea una contraseña nueva con '
+    '«¿Olvidaste tu contraseña?».'
+)
 
 
 def set_refresh_cookie(response, token):
@@ -70,12 +77,47 @@ def is_replaced(raw):
     return bool(jti) and BlacklistedToken.objects.filter(token__jti=jti).exists()
 
 
+class LoginThrottle(PerIPThrottle):
+    scope = 'login'  # one visitor trying many accounts or passwords
+
+
+class LoginEmailThrottle(PerEmailThrottle):
+    """One account tried from many places. Someone could use it to block another person's
+    email for a while, but "¿Olvidaste tu contraseña?" always lets the real person in: the
+    reset link opens a session and doesn't count here.
+
+    Only wrong passwords count (LoginView records them): logging in on several devices never
+    blocks anyone, and the count can't tell a stranger when the person last logged in."""
+
+    scope = 'login_email'
+
+    def throttle_success(self):
+        return True  # only checks here; count_failure keeps the count
+
+    def count_failure(self, request, view):
+        key = self.get_cache_key(request, view)
+        if key is None:
+            return
+        now = self.timer()
+        recent = [moment for moment in self.cache.get(key, []) if moment > now - self.duration]
+        self.cache.set(key, [now, *recent], self.duration)
+
+
 @method_decorator(never_cache, name='dispatch')
 class LoginView(TokenObtainPairView):
     parser_classes = [JSONParser]
+    throttle_classes = [LoginThrottle, LoginEmailThrottle]
+
+    def throttled(self, request, wait):
+        # No Retry-After: a countdown would tell a stranger when the real person last tried
+        raise Throttled(detail=TOO_MANY_LOGINS)
 
     def post(self, request, *args, **kwargs):
-        response = super().post(request, *args, **kwargs)
+        try:
+            response = super().post(request, *args, **kwargs)
+        except AuthenticationFailed:
+            LoginEmailThrottle().count_failure(request, self)
+            raise
         set_refresh_cookie(response, response.data.pop('refresh'))
         return response
 

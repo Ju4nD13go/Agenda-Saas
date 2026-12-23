@@ -99,6 +99,17 @@ def test_nobody_can_flood_one_inbox(laura, mailoutbox):
     assert len(mailoutbox) == 3
 
 
+def test_the_limit_per_email_never_locks_the_real_person_out(laura, mailoutbox):
+    """Whoever keeps asking for Laura's email, every link went to Laura's own inbox: the
+    newest one still works, which is what the "wait" message tells her to use."""
+    for n in range(4):
+        forgot(laura.email, APIClient(REMOTE_ADDR=f'10.0.0.{n}'))
+
+    assert len(mailoutbox) == 3
+    uid, token = link_in(mailoutbox[-1])
+    assert reset(uid, token).status_code == 200
+
+
 def test_one_visitor_cannot_try_many_emails(monkeypatch):
     from users.views import PasswordForgotThrottle
 

@@ -1,21 +1,35 @@
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 from rest_framework import status
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
 from businesses.models import Business, Professional, Service
 from core.tenancy import agenda_of, business_view, professionals_of
+from core.throttles import PerIPThrottle
 from notifications.tasks import send_booking_confirmation
 
 from .models import Appointment, Schedule
-from .serializers import AppointmentSerializer, ScheduleSerializer, TimeBlockSerializer
-from .services.availability import TAKEN, BookingError, book, free_slots, is_overlap
+from .serializers import (
+    AppointmentSerializer,
+    BookingRequestSerializer,
+    PanelBookingRequestSerializer,
+    ScheduleSerializer,
+    TimeBlockSerializer,
+)
+from .services.availability import (
+    MAX_DAYS_AHEAD,
+    TAKEN,
+    BookingError,
+    book,
+    free_slots,
+    is_overlap,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -44,12 +58,25 @@ def is_date(value):
     return True
 
 
-def parse_business_datetime(value, tz):
-    """Parse an ISO 8601 string; a naive value is read as the business's local time."""
-    parsed = datetime.fromisoformat(value)
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=tz)
-    return parsed
+class PublicViewThrottle(PerIPThrottle):
+    scope = 'public_view'  # the booking page and its free slots: reloads count, so generous
+
+
+class BookingThrottle(PerIPThrottle):
+    scope = 'booking'  # public bookings; Turnstile joins it in week 6
+
+
+BAD_BODY = 'Revisa los datos de la reserva.'
+
+
+def read_booking(request, business, serializer_class):
+    """(data, None) for a well-formed booking, or (None, a 400 answer) saying what to fix."""
+    if not isinstance(request.data, dict):
+        return None, Response({'error': BAD_BODY}, status=status.HTTP_400_BAD_REQUEST)
+    serializer = serializer_class(data=request.data, context={'tz': ZoneInfo(business.timezone)})
+    if not serializer.is_valid():
+        return None, Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    return serializer.validated_data, None
 
 
 @api_view(['GET', 'POST'])
@@ -120,6 +147,7 @@ def time_blocks(request, professional_id):
 
 @api_view(['GET'])
 @permission_classes([AllowAny])
+@throttle_classes([PublicViewThrottle])
 def available_slots(request, business_slug, professional_id, service_id):
     try:
         business = Business.objects.get(slug=business_slug, is_active=True)
@@ -146,9 +174,16 @@ def available_slots(request, business_slug, professional_id, service_id):
         )
 
     # No permitir fechas pasadas
-    if selected_date < timezone.now().astimezone(business_tz).date():
+    today = timezone.now().astimezone(business_tz).date()
+    if selected_date < today:
         return Response(
             {'error': 'No puedes consultar disponibilidad en fechas pasadas'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    # Same horizon as booking; a date like 9999-12-31 would also overflow the time arithmetic
+    if selected_date > today + timedelta(days=MAX_DAYS_AHEAD):
+        return Response(
+            {'error': 'Solo se puede reservar hasta un año adelante.'},
             status=status.HTTP_400_BAD_REQUEST,
         )
 
@@ -163,6 +198,7 @@ def available_slots(request, business_slug, professional_id, service_id):
 
 @api_view(['GET'])
 @permission_classes([AllowAny])
+@throttle_classes([PublicViewThrottle])
 def public_business(request, business_slug):
     try:
         business = Business.objects.get(slug=business_slug, is_active=True)
@@ -190,49 +226,32 @@ def public_business(request, business_slug):
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
+@throttle_classes([BookingThrottle])
 def create_appointment(request, business_slug):
     try:
         business = Business.objects.get(slug=business_slug, is_active=True)
     except Business.DoesNotExist:
         return Response({'error': 'Negocio no encontrado'}, status=status.HTTP_404_NOT_FOUND)
 
-    professional_id = request.data.get('professional_id')
-    service_id = request.data.get('service_id')
-    start_datetime_str = request.data.get('start_datetime')
-    client_name = request.data.get('client_name')
-    client_phone = request.data.get('client_phone')
-
-    if not all([professional_id, service_id, start_datetime_str, client_name, client_phone]):
-        return Response(
-            {
-                'error': 'Faltan campos obligatorios: professional_id, service_id, start_datetime, client_name, client_phone'
-            },
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+    data, problem = read_booking(request, business, BookingRequestSerializer)
+    if problem:
+        return problem
 
     try:
-        professional = business.professionals.get(pk=professional_id, is_active=True)
-        service = business.services.get(pk=service_id, is_active=True)
+        professional = business.professionals.get(pk=data['professional_id'], is_active=True)
+        service = business.services.get(pk=data['service_id'], is_active=True)
     except (Professional.DoesNotExist, Service.DoesNotExist):
         return Response(
             {'error': 'Profesional o servicio no encontrado'}, status=status.HTTP_404_NOT_FOUND
         )
 
     try:
-        start_datetime = parse_business_datetime(start_datetime_str, ZoneInfo(business.timezone))
-    except (TypeError, ValueError):
-        return Response(
-            {'error': 'Formato de fecha invalido. Usa ISO 8601: YYYY-MM-DDTHH:MM:SS'},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-
-    try:
         appointment = book(
             professional,
             service,
-            start_datetime,
-            client_name=client_name,
-            client_phone=client_phone,
+            data['start_datetime'],
+            client_name=data['client_name'],
+            client_phone=data['client_phone'],
             status='confirmed',
         )
     except BookingError as error:
@@ -313,40 +332,27 @@ def appointment_detail(request, pk):
 def manual_appointment(request):
     business = request.business
 
-    professional_id = request.data.get('professional_id')
-    service_id = request.data.get('service_id')
-    start_datetime_str = request.data.get('start_datetime')
-    client_name = request.data.get('client_name')
-    client_phone = request.data.get('client_phone')
-
-    if not all([professional_id, service_id, start_datetime_str, client_name, client_phone]):
-        return Response({'error': 'Faltan campos obligatorios'}, status=status.HTTP_400_BAD_REQUEST)
+    data, problem = read_booking(request, business, PanelBookingRequestSerializer)
+    if problem:
+        return problem
 
     try:
-        professional = professionals_of(request).get(pk=professional_id, is_active=True)
-        service = business.services.get(pk=service_id, is_active=True)
+        professional = professionals_of(request).get(pk=data['professional_id'], is_active=True)
+        service = business.services.get(pk=data['service_id'], is_active=True)
     except (Professional.DoesNotExist, Service.DoesNotExist):
         return Response(
             {'error': 'Profesional o servicio no encontrado'}, status=status.HTTP_404_NOT_FOUND
         )
 
     try:
-        start_datetime = parse_business_datetime(start_datetime_str, ZoneInfo(business.timezone))
-    except (TypeError, ValueError):
-        return Response(
-            {'error': 'Formato de fecha inválido. Usa ISO 8601: YYYY-MM-DDTHH:MM:SS'},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-
-    try:
         appointment = book(
             professional,
             service,
-            start_datetime,
-            client_name=client_name,
-            client_phone=client_phone,
+            data['start_datetime'],
+            client_name=data['client_name'],
+            client_phone=data['client_phone'],
             status='confirmed',
-            notes=request.data.get('notes', ''),
+            notes=data.get('notes', ''),
         )
     except BookingError as error:
         return Response({'error': str(error)}, status=status.HTTP_400_BAD_REQUEST)

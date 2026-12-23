@@ -17,6 +17,9 @@ const schema = z.object({
   password: z.string().min(1, 'Escribe tu contraseña'),
 })
 
+// Each new problem replaces the last one, so only the latest advice is on screen
+const ONE = { id: 'login-problem' }
+
 export default function LoginPage() {
   const navigate = useNavigate()
   const { search } = useLocation()
@@ -34,15 +37,21 @@ export default function LoginPage() {
     setLoading(true)
     try {
       await logIn(data)
-      toast.success('Bienvenido de nuevo')
+      toast.success('Bienvenido de nuevo', ONE)
       navigate(nextPage(search))
     } catch (error) {
       if (error.response?.status === 401) {
-        toast.error('El correo o la contraseña no coinciden. Revísalos e inténtalo de nuevo.')
+        toast.error('El correo o la contraseña no coinciden. Revísalos e inténtalo de nuevo.', ONE)
+      } else if (error.response?.status === 429) {
+        // Creating a new password opens the session, so the real person is never locked out
+        toast.error(
+          'Hubo muchos intentos seguidos. Espera un rato o crea una contraseña nueva con «¿Olvidaste tu contraseña?».',
+          { ...ONE, duration: 8000 },
+        )
       } else if (error.response) {
-        toast.error('Tuvimos un problema de nuestro lado. Inténtalo de nuevo en unos minutos.')
+        toast.error('Tuvimos un problema de nuestro lado. Inténtalo de nuevo en unos minutos.', ONE)
       } else {
-        toast.error('No pudimos conectarnos. Revisa tu internet e inténtalo de nuevo.')
+        toast.error('No pudimos conectarnos. Revisa tu internet e inténtalo de nuevo.', ONE)
       }
     } finally {
       setLoading(false)

@@ -1,7 +1,6 @@
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.utils import timezone
-from django.utils.crypto import salted_hmac
 from django.views.decorators.cache import never_cache
 from rest_framework import serializers, status
 from rest_framework.decorators import (
@@ -10,13 +9,13 @@ from rest_framework.decorators import (
     permission_classes,
     throttle_classes,
 )
-from rest_framework.parsers import JSONParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from core.parsers import JSONParser
 from core.tenancy import membership_of
-from core.throttles import PerIPThrottle, PerUserThrottle
+from core.throttles import PerEmailThrottle, PerIPThrottle, PerUserThrottle
 
 from . import tokens
 from .emails import queue_password_reset, queue_verification
@@ -95,18 +94,10 @@ class PasswordForgotThrottle(PerIPThrottle):
     scope = 'password_forgot'
 
 
-class PasswordForgotEmailThrottle(PerIPThrottle):
+class PasswordForgotEmailThrottle(PerEmailThrottle):
     """Per email, whoever asks: nobody can fill someone's inbox with these emails."""
 
     scope = 'password_forgot_email'
-
-    def get_cache_key(self, request, view):
-        email = request.data.get('email') if isinstance(request.data, dict) else None
-        if not isinstance(email, str) or not email.strip() or not email.isascii():
-            return None  # the view refuses it anyway
-        # Keyed by SECRET_KEY: the cache never holds anything that leads back to the email
-        ident = salted_hmac('throttle.password_forgot', email.strip().lower()).hexdigest()
-        return self.cache_format % {'scope': self.scope, 'ident': ident}
 
 
 class PasswordResetThrottle(PerIPThrottle):

@@ -1,6 +1,8 @@
 import logging
+from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
+from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
 from django.utils import timezone
 from django.utils.html import format_html, format_html_join, strip_tags
@@ -167,19 +169,23 @@ def send_invitation(invitation, link):
 
 def send_link_email(to, subject, lines, button, link, closing, kind):
     """An email whose point is one link (account emails). The link is a key: it is never
-    logged, and a failure logs only the error type. Never raises."""
+    logged, and a failure logs only the error type. Never raises. With no link, only text."""
     paragraphs = format_html_join('', '<p>{}</p>', ((line,) for line in lines))
-    html_content = format_html(
-        '{}<p><a href="{}" style="display:inline-block;background:#15803d;color:#ffffff;'
-        'padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold">{}</a></p>'
-        '<p>Si el botón no abre, copia este enlace en tu navegador:<br>{}</p><p>{}</p>',
-        paragraphs,
-        link,
-        button,
-        link,
-        closing,
-    )
-    text = '\n\n'.join([*lines, f'{button}: {link}', closing])
+    if link is None:
+        html_content = format_html('{}<p>{}</p>', paragraphs, closing)
+        text = '\n\n'.join([*lines, closing])
+    else:
+        html_content = format_html(
+            '{}<p><a href="{}" style="display:inline-block;background:#15803d;color:#ffffff;'
+            'padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold">{}</a>'
+            '</p><p>Si el botón no abre, copia este enlace en tu navegador:<br>{}</p><p>{}</p>',
+            paragraphs,
+            link,
+            button,
+            link,
+            closing,
+        )
+        text = '\n\n'.join([*lines, f'{button}: {link}', closing])
     message = EmailMultiAlternatives(subject=subject, body=text, to=[to])
     message.attach_alternative(html_content, 'text/html')
     try:
@@ -205,6 +211,40 @@ def send_password_reset(user, link):
         link=link,
         closing='Si no la pediste, ignora este correo: tu contraseña actual sigue igual.',
         kind='Password reset',
+    )
+
+
+def send_password_help(user):
+    """Instead of a new-password link, for an email that was never confirmed: it may belong to
+    someone else (a typo like gmial.com), so it must not open the account. A person helps
+    instead, and checks first that the account is theirs."""
+    name = one_line(user.first_name, 30)
+    lines = [
+        f'Hola{" " + name if name else ""}:',
+        'Alguien pidió una contraseña nueva para tu cuenta de Agenda. Tu correo todavía no está '
+        'confirmado, así que, para cuidar tu cuenta, no podemos cambiarla por correo.',
+    ]
+    number = settings.SUPPORT_WHATSAPP
+    if number:
+        lines.append(
+            'Escríbenos por WhatsApp y te ayudamos a entrar. Antes, comprobaremos que la '
+            'cuenta es tuya.'
+        )
+        message = (
+            f'Hola, necesito ayuda para entrar a mi cuenta de Agenda. Mi correo es {user.email}.'
+        )
+        link = f'https://wa.me/{number}?text={quote(message, safe="")}'
+    else:  # local development; a deploy without a number fails its checks (E003)
+        lines.append('Pídele ayuda al equipo de Agenda para entrar.')
+        link = None
+    return send_link_email(
+        to=user.email,
+        subject='Te ayudamos a entrar a Agenda',
+        lines=lines,
+        button='Escribir por WhatsApp',
+        link=link,
+        closing='Si no la pediste, ignora este correo: tu contraseña actual sigue igual.',
+        kind='Password help',
     )
 
 

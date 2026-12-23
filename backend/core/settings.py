@@ -230,3 +230,8 @@ if RESEND_API_KEY:
         )
 else:
     EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+
+# Who helps someone whose email was never confirmed and who forgot the password: that email
+# can't get a new-password link, so it gets a wa.me button to this number. Digits only, with
+# the country code (57 for Colombia); spaces, dashes and the + are dropped.
+SUPPORT_WHATSAPP = ''.join(ch for ch in config('SUPPORT_WHATSAPP', default='') if ch.isdigit())

@@ -207,35 +207,43 @@ export default function ProfessionalsPage() {
                   </p>
                 )}
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="invite-email">
-                  Correo <span className="font-normal text-gray-600">(opcional)</span>
-                </Label>
-                <Input
-                  id="invite-email"
-                  type="email"
-                  inputMode="email"
-                  placeholder="nombre@gmail.com"
-                  autoComplete="off"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  className="h-11"
-                  aria-invalid={!!errors.email}
-                  aria-describedby={
-                    errors.email ? 'invite-email-hint invite-email-error' : 'invite-email-hint'
-                  }
-                  {...register('email')}
-                />
-                <p id="invite-email-hint" className="text-sm text-gray-600">
-                  Si lo escribes, también le llega por correo. Si no, le mandas el enlace por
-                  WhatsApp.
+              {/* Inviting by email needs the owner's own email confirmed (the server checks) */}
+              {me?.email_verified === false ? (
+                <p className="text-sm text-gray-600">
+                  Cuando confirmes tu correo, también podrás invitar por correo. Por ahora le
+                  mandas el enlace por WhatsApp.
                 </p>
-                {errors.email && (
-                  <p id="invite-email-error" role="alert" className="text-sm text-red-600">
-                    {errors.email.message}
+              ) : (
+                <div className="space-y-2">
+                  <Label htmlFor="invite-email">
+                    Correo <span className="font-normal text-gray-600">(opcional)</span>
+                  </Label>
+                  <Input
+                    id="invite-email"
+                    type="email"
+                    inputMode="email"
+                    placeholder="nombre@gmail.com"
+                    autoComplete="off"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    className="h-11"
+                    aria-invalid={!!errors.email}
+                    aria-describedby={
+                      errors.email ? 'invite-email-hint invite-email-error' : 'invite-email-hint'
+                    }
+                    {...register('email')}
+                  />
+                  <p id="invite-email-hint" className="text-sm text-gray-600">
+                    Si lo escribes, también le llega por correo. Si no, le mandas el enlace por
+                    WhatsApp.
                   </p>
-                )}
-              </div>
+                  {errors.email && (
+                    <p id="invite-email-error" role="alert" className="text-sm text-red-600">
+                      {errors.email.message}
+                    </p>
+                  )}
+                </div>
+              )}
               <fieldset className="space-y-1">
                 <legend className="text-sm font-medium">
                   ¿Qué servicios hace?{' '}

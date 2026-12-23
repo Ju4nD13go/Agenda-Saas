@@ -83,8 +83,9 @@ class LoginThrottle(PerIPThrottle):
 
 class LoginEmailThrottle(PerEmailThrottle):
     """One account tried from many places. Someone could use it to block another person's
-    email for a while, but "¿Olvidaste tu contraseña?" always lets the real person in: the
-    reset link opens a session and doesn't count here.
+    email for a while. With a confirmed email, "¿Olvidaste tu contraseña?" lets the real person
+    in: the reset link opens a session and doesn't count here. An unconfirmed email gets no
+    link, so support unlocks it with `manage.py unlock_login`.
 
     Only wrong passwords count (LoginView records them): logging in on several devices never
     blocks anyone, and the count can't tell a stranger when the person last logged in."""

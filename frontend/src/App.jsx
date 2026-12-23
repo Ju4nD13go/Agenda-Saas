@@ -86,7 +86,7 @@ export default function App() {
           {/* Links we email: they work with or without a session open */}
           <Route path="/recuperar-clave" element={<ForgotPasswordPage />} />
           <Route path="/recuperar-clave/nueva" element={<ResetPasswordPage />} />
-          <Route path="/confirmar-correo/:token" element={<ConfirmEmailPage />} />
+          <Route path="/confirmar-correo/:token" element={<SessionGate><ConfirmEmailPage /></SessionGate>} />
 
           {/* Rutas privadas */}
           <Route path="/dashboard" element={<PrivateRoute><DashboardLayout /></PrivateRoute>}>

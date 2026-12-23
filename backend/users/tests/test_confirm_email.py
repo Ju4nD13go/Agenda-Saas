@@ -1,5 +1,9 @@
 """A new account gets an email to confirm the address is real. Until then the panel shows a
-friendly reminder; nothing is blocked."""
+friendly reminder; nothing is blocked.
+
+Confirming needs the account's own session and a tap on a button: having the inbox is not
+enough. Otherwise whoever controls a mistyped address (gmial.com) could confirm it and then
+take the account with "¿Olvidaste tu contraseña?"."""
 
 import datetime as dt
 import re
@@ -30,8 +34,10 @@ def token_in(message):
     return match.group('token')
 
 
-def confirm(token, client=None):
-    return (client or APIClient()).post(CONFIRM, {'token': token}, format='json')
+def confirm(token, user=None):
+    """As `user`, or with no session at all."""
+    client = logged_in(user) if user is not None else APIClient()
+    return client.post(CONFIRM, {'token': token}, format='json')
 
 
 def logged_in(user):
@@ -67,7 +73,7 @@ def test_signing_up_sends_the_confirmation_email(ana, mailoutbox):
 
 
 def test_the_link_confirms_the_email(ana, mailoutbox):
-    response = confirm(token_in(mailoutbox[0]))
+    response = confirm(token_in(mailoutbox[0]), ana)
 
     assert response.status_code == 200
     assert response.data['message'] == '¡Listo! Tu correo está confirmado.'
@@ -77,11 +83,11 @@ def test_the_link_confirms_the_email(ana, mailoutbox):
 
 def test_opening_the_link_twice_is_fine(ana, mailoutbox):
     token = token_in(mailoutbox[0])
-    confirm(token)
+    confirm(token, ana)
     ana.refresh_from_db()
     first = ana.email_verified_at
 
-    again = confirm(token)
+    again = confirm(token, ana)
 
     assert again.status_code == 200
     assert again.data['message'] == 'Tu correo ya estaba confirmado.'
@@ -97,7 +103,7 @@ def test_the_link_expires_after_three_days(ana, mailoutbox, monkeypatch):
         'users.tokens.signing.loads',
         lambda value, **kw: real_loads(value, **{**kw, 'max_age': -60}),
     )
-    response = confirm(token)
+    response = confirm(token, ana)
 
     assert response.status_code == 400
     assert response.data['error'] == 'Este enlace ya no sirve. Pide uno nuevo desde tu cuenta.'
@@ -108,21 +114,21 @@ def test_a_link_for_an_old_email_does_not_confirm_the_new_one(ana, mailoutbox):
     ana.email = 'ana.nueva@example.com'
     ana.save()
 
-    assert confirm(token).status_code == 400
+    assert confirm(token, ana).status_code == 400
     ana.refresh_from_db()
     assert ana.email_verified_at is None
 
 
 @pytest.mark.parametrize('token', ['nada', '', 'a:b:c', 'eyJ1IjoxfQ:1abc:firma'])
 def test_made_up_links_do_nothing(ana, token):
-    assert confirm(token).status_code == 400
+    assert confirm(token, ana).status_code == 400
 
 
 def test_me_says_whether_the_email_is_confirmed(ana, mailoutbox):
     client = logged_in(ana)
     assert client.get(ME).data['email_verified'] is False
 
-    confirm(token_in(mailoutbox[0]))
+    confirm(token_in(mailoutbox[0]), ana)
 
     assert client.get(ME).data['email_verified'] is True
 
@@ -132,7 +138,7 @@ def test_the_reminder_can_send_the_email_again(ana, mailoutbox):
 
     assert response.status_code == 200
     assert len(mailoutbox) == 2
-    assert confirm(token_in(mailoutbox[1])).status_code == 200
+    assert confirm(token_in(mailoutbox[1]), ana).status_code == 200
 
 
 def test_sending_again_has_a_limit(ana, mailoutbox):
@@ -161,13 +167,13 @@ def test_a_link_changed_to_point_at_another_account_does_nothing(ana, mailoutbox
         signing.b64_decode(data.encode()).replace(b'"u":%d' % ana.pk, b'"u":%d' % other.pk)
     ).decode()
 
-    assert confirm(f'{forged}:{timestamp}:{signature}').status_code == 400
+    assert confirm(f'{forged}:{timestamp}:{signature}', other).status_code == 400
     other.refresh_from_db()
     assert other.email_verified_at is None
 
 
 def test_nothing_is_sent_again_once_confirmed(ana, mailoutbox):
-    confirm(token_in(mailoutbox[0]))
+    confirm(token_in(mailoutbox[0]), ana)
     response = logged_in(ana).post(RESEND)
 
     assert response.status_code == 200
@@ -204,14 +210,106 @@ def test_joining_a_team_with_a_new_account_also_asks_to_confirm(
     assert LINK.search(mailoutbox[-1].body)
 
 
-def test_confirming_has_a_limit_per_visitor(monkeypatch):
+def test_confirming_has_a_limit_per_visitor(ana, monkeypatch):
     from users.views import ConfirmEmailThrottle
 
     monkeypatch.setattr(ConfirmEmailThrottle, 'THROTTLE_RATES', {'email_confirm': '2/hour'})
-    assert [confirm('x').status_code for _ in range(3)] == [400, 400, 429]
+    assert [confirm('x', ana).status_code for _ in range(3)] == [400, 400, 429]
+
+
+# --- Having the inbox is not enough --------------------------------------------------------
+
+
+def test_confirming_needs_a_session(ana, mailoutbox):
+    """A link scanner, or whoever reads the inbox, confirms nothing by opening the link."""
+    assert confirm(token_in(mailoutbox[0])).status_code == 401
+    ana.refresh_from_db()
+    assert ana.email_verified_at is None
+
+
+def test_another_account_cannot_confirm_it(ana, mailoutbox):
+    bruno = UserFactory(email='bruno@example.com', email_verified_at=None)
+
+    response = confirm(token_in(mailoutbox[0]), bruno)
+
+    assert response.status_code == 400
+    assert response.data['code'] == 'other_account'  # the page offers to switch accounts
+    assert response.data['error'] == (
+        'Este enlace es de otra cuenta. Cierra sesión y entra con la cuenta que quieres confirmar.'
+    )
+    ana.refresh_from_db()
+    bruno.refresh_from_db()
+    assert ana.email_verified_at is None
+    assert bruno.email_verified_at is None
+
+
+def test_a_mistyped_email_does_not_hand_over_the_account(mailoutbox, settings):
+    """The whole attack: Ana signs up as ana@gmial.com by mistake. Whoever owns gmial.com
+    reads every email we send there, but has no password and no session."""
+    from users.models import User
+
+    settings.SUPPORT_WHATSAPP = '573001234567'
+    assert register('ana@gmial.com').status_code == 201
+    token = token_in(mailoutbox[0])
+
+    # They open the confirmation link: nothing happens without Ana's session
+    assert confirm(token).status_code == 401
+    # They ask for a new password: the email has no link, only a way to ask for help
+    APIClient().post('/api/auth/password/forgot/', {'email': 'ana@gmial.com'}, format='json')
+    assert '/recuperar-clave/' not in mailoutbox[-1].body
+    assert 'wa.me/' in mailoutbox[-1].body
+
+    ana = User.objects.get(email='ana@gmial.com')
+    assert ana.email_verified_at is None
+    login = APIClient().post(
+        '/api/auth/token/', {'email': 'ana@gmial.com', 'password': PASSWORD}, format='json'
+    )
+    assert login.status_code == 200  # Ana still gets in with her password
 
 
 def test_the_confirmation_link_lasts_three_days():
     from users import tokens
 
     assert tokens.VERIFICATION_LIFETIME == dt.timedelta(days=3)
+
+
+# --- A new email starts unconfirmed ---------------------------------------------------------
+
+
+def test_changing_the_email_takes_the_confirmation_away():
+    """Wherever it changes (the admin, the app), the new address hasn't proved anything yet."""
+    laura = UserFactory(email='laura@example.com')
+    assert laura.email_verified_at is not None
+
+    laura.email = 'laura@otro.com'
+    laura.save()
+
+    laura.refresh_from_db()
+    assert laura.email_verified_at is None
+
+
+def test_changing_the_email_with_update_fields_also_takes_it_away():
+    laura = UserFactory(email='laura@example.com')
+    laura.email = 'laura@otro.com'
+    laura.save(update_fields=['email'])
+
+    laura.refresh_from_db()
+    assert laura.email_verified_at is None
+
+
+def test_only_capital_letters_changing_keeps_it():
+    laura = UserFactory(email='laura@example.com')
+    laura.email = 'Laura@Example.com'
+    laura.save()
+
+    laura.refresh_from_db()
+    assert laura.email_verified_at is not None
+
+
+def test_saving_other_fields_keeps_it():
+    laura = UserFactory(email='laura@example.com')
+    laura.first_name = 'Laura María'
+    laura.save()
+
+    laura.refresh_from_db()
+    assert laura.email_verified_at is not None

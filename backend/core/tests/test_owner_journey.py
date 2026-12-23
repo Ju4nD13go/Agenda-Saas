@@ -1,6 +1,7 @@
 """End-to-end API journey: catches framework upgrades that break auth, forms or reports."""
 
 import datetime as dt
+import re
 
 import pytest
 from django.utils import timezone
@@ -11,7 +12,7 @@ pytestmark = pytest.mark.django_db
 PASSWORD = 'una-clave-larga-123'
 
 
-def register_and_login(email):
+def register_and_login(email, mailoutbox):
     client = APIClient()
     data = {
         'email': email,
@@ -24,11 +25,17 @@ def register_and_login(email):
     tokens = client.post('/api/auth/token/', {'email': email, 'password': PASSWORD}, format='json')
     assert tokens.status_code == 200
     client.credentials(HTTP_AUTHORIZATION=f'Bearer {tokens.data["access"]}')
+
+    # Confirms the email from the link, with the session open (needed to invite by email)
+    token = re.search(r'/confirmar-correo/([\w:-]+)', mailoutbox[-1].body).group(1)
+    assert (
+        client.post('/api/users/confirm-email/', {'token': token}, format='json').status_code == 200
+    )
     return client
 
 
-def test_owner_sets_up_business_receives_booking_and_sees_report():
-    owner = register_and_login('laura@example.com')
+def test_owner_sets_up_business_receives_booking_and_sees_report(mailoutbox):
+    owner = register_and_login('laura@example.com', mailoutbox)
     visitor = APIClient()
     day = timezone.localdate() + dt.timedelta(days=7)
 

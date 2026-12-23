@@ -23,7 +23,13 @@ const ONE = { id: 'login-problem' }
 export default function LoginPage() {
   const navigate = useNavigate()
   const { search } = useLocation()
-  const fromInvitation = nextPage(search) !== '/dashboard'
+  const next = nextPage(search)
+  // Sent here by a page that needs a session first: say why
+  const why = next.startsWith('/invitacion/')
+    ? ' para aceptar la invitación'
+    : next.startsWith('/confirmar-correo/')
+      ? ' para confirmar tu correo'
+      : ''
   const [loading, setLoading] = useState(false)
 
   const { register, handleSubmit, control, formState: { errors } } = useForm({
@@ -38,7 +44,7 @@ export default function LoginPage() {
     try {
       await logIn(data)
       toast.success('Bienvenido de nuevo', ONE)
-      navigate(nextPage(search))
+      navigate(next)
     } catch (error) {
       if (error.response?.status === 401) {
         toast.error('El correo o la contraseña no coinciden. Revísalos e inténtalo de nuevo.', ONE)
@@ -64,9 +70,7 @@ export default function LoginPage() {
         <CardHeader className="text-center">
           <CardTitle className="text-2xl">Agenda SaaS</CardTitle>
           <CardDescription>
-            {fromInvitation
-              ? 'Entra con tu correo y tu contraseña para aceptar la invitación.'
-              : 'Entra con tu correo y tu contraseña.'}
+            {`Entra con tu correo y tu contraseña${why}.`}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -104,8 +108,9 @@ export default function LoginPage() {
             <Button type="submit" className="w-full" disabled={loading}>
               {loading ? 'Iniciando sesión...' : 'Iniciar sesión'}
             </Button>
-            {/* An invited professional must not end up creating a new business */}
-            {!fromInvitation && (
+            {/* An invited professional must not end up creating a new business, and someone
+                confirming their email already has an account */}
+            {next === '/dashboard' && (
               <p className="text-center text-sm text-gray-600">
                 ¿No tienes cuenta?{' '}
                 <Link to="/register" className="text-blue-600 hover:underline">

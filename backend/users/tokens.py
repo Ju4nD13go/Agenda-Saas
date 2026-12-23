@@ -29,12 +29,15 @@ def password_reset_link(user):
 
 
 def user_from_password_link(uid, token):
-    """The active account the link belongs to, or None if the link is wrong, used or old."""
+    """The active account the link belongs to, or None if the link is wrong, used or old.
+
+    Also None while the email is unconfirmed: it may belong to someone else (a typo like
+    gmial.com). That stops links sent before those emails stopped getting one."""
     try:
         pk = int(force_str(urlsafe_base64_decode(str(uid))))
     except (TypeError, ValueError, OverflowError, UnicodeDecodeError):
         return None
-    user = User.objects.filter(pk=pk, is_active=True).first()
+    user = User.objects.filter(pk=pk, is_active=True, email_verified_at__isnull=False).first()
     if user is None or not default_token_generator.check_token(user, str(token)):
         return None
     return user

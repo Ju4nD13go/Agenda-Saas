@@ -1,7 +1,8 @@
+from django.db import transaction
 from django.utils.text import slugify
 from rest_framework import serializers
 
-from .models import Business, Professional, Service
+from .models import Business, Invitation, Membership, Professional, Service
 
 
 class BusinessSerializer(serializers.ModelSerializer):
@@ -24,9 +25,13 @@ class BusinessSerializer(serializers.ModelSerializer):
         read_only_fields = ('slug', 'created_at', 'updated_at')
 
     def create(self, validated_data):
+        owner = self.context['request'].user
         validated_data['slug'] = slugify(validated_data['name'])
-        validated_data['owner'] = self.context['request'].user
-        return super().create(validated_data)
+        validated_data['owner'] = owner
+        with transaction.atomic():
+            business = super().create(validated_data)
+            Membership.objects.create(user=owner, business=business, role=Membership.OWNER)
+        return business
 
 
 class ServiceSerializer(serializers.ModelSerializer):
@@ -50,7 +55,13 @@ class ProfessionalSerializer(serializers.ModelSerializer):
     email = serializers.EmailField(source='user.email', read_only=True)
     services = ServiceSerializer(many=True, read_only=True)
     service_ids = serializers.PrimaryKeyRelatedField(
-        many=True, queryset=Service.objects.all(), write_only=True, source='services'
+        many=True,
+        queryset=Service.objects.none(),
+        write_only=True,
+        source='services',
+        error_messages={
+            'does_not_exist': 'Ese servicio no existe o está desactivado en tu negocio.'
+        },
     )
 
     class Meta:
@@ -68,5 +79,85 @@ class ProfessionalSerializer(serializers.ModelSerializer):
         )
         read_only_fields = ('created_at',)
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Only services of the owner's own business can be assigned (rule 1)
+        business = self.context.get('business')
+        if business is not None:
+            self.fields['service_ids'].child_relation.queryset = business.services.filter(
+                is_active=True
+            )
+
     def get_full_name(self, obj):
         return obj.user.get_full_name() or obj.user.email
+
+
+class PublicProfessionalSerializer(serializers.ModelSerializer):
+    """What clients see on the booking page: never the team's email or phone (rule 7)."""
+
+    full_name = serializers.SerializerMethodField()
+    services = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Professional
+        fields = ('id', 'full_name', 'bio', 'photo_url', 'services')
+
+    def get_services(self, obj):
+        # Filtered in Python so the view's prefetch is reused
+        bookable = [
+            service
+            for service in obj.services.all()
+            if service.is_active and service.business_id == obj.business_id
+        ]
+        return ServiceSerializer(bookable, many=True).data
+
+    def get_full_name(self, obj):
+        return obj.user.get_full_name() or 'Profesional'
+
+
+BAD_EMAIL = 'Escribe un correo completo, como nombre@gmail.com.'
+
+
+NAME_NEEDED = 'Escribe el nombre de la persona.'
+
+
+class InvitationSerializer(serializers.ModelSerializer):
+    name = serializers.CharField(
+        max_length=60,
+        error_messages={
+            'blank': NAME_NEEDED,
+            'null': NAME_NEEDED,
+            'required': NAME_NEEDED,
+            'max_length': 'Escribe un nombre más corto (máximo 60 letras).',
+        },
+    )
+    # Optional: without it, the owner shares the link on WhatsApp
+    email = serializers.EmailField(
+        required=False,
+        allow_blank=True,
+        error_messages={'invalid': BAD_EMAIL, 'null': BAD_EMAIL},
+    )
+    services = ServiceSerializer(many=True, read_only=True)
+    service_ids = serializers.PrimaryKeyRelatedField(
+        many=True,
+        queryset=Service.objects.none(),
+        write_only=True,
+        required=False,
+        source='services',
+        error_messages={
+            'does_not_exist': 'Ese servicio no existe o está desactivado en tu negocio.'
+        },
+    )
+
+    class Meta:
+        model = Invitation
+        fields = ('id', 'name', 'email', 'services', 'service_ids', 'created_at', 'expires_at')
+        read_only_fields = ('created_at', 'expires_at')
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        business = self.context.get('business')
+        if business is not None:
+            self.fields['service_ids'].child_relation.queryset = business.services.filter(
+                is_active=True
+            )

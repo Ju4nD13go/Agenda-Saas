@@ -14,6 +14,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from decouple import config
+from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -38,8 +39,11 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'django.contrib.postgres',
     # Third party
     'rest_framework',
+    'django_tasks_db',
+    'rest_framework_simplejwt.token_blacklist',
     'corsheaders',
     # Project apps
     'users',
@@ -114,6 +118,9 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
+# The emailed link to create a new password works for 1 hour (users/tokens.py)
+PASSWORD_RESET_TIMEOUT = 3600
+
 
 # Internationalization
 # https://docs.djangoproject.com/en/6.0/topics/i18n/
@@ -146,27 +153,59 @@ REST_FRAMEWORK = {
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ),
     'DEFAULT_PERMISSION_CLASSES': ('rest_framework.permissions.IsAuthenticated',),
+    # Only for the views that opt in (the rest comes in PR F)
+    'DEFAULT_THROTTLE_RATES': {
+        'invitation_view': '60/hour',  # per IP
+        'invitation_accept': '20/hour',  # per IP
+        'invitations_sent': '30/day',  # per owner: invitations and resends are emails
+        'password_forgot': '10/hour',  # per IP: asking for the link
+        'password_forgot_email': '3/hour',  # per email: nobody floods someone's inbox
+        'password_reset': '20/hour',  # per IP: using the link
+        'email_confirm': '30/hour',  # per IP: opening the confirmation link
+        'email_confirm_resend': '5/hour',  # per account: "Enviarme el correo otra vez"
+        'email_confirm_resend_day': '10/day',  # per account: the address isn't confirmed
+        'register': '5/hour',  # per IP: each sign-up sends an email
+    },
+    # Proxies in front of Django that set X-Forwarded-For (0 = use the connection's IP).
+    # Set it to the real number in production, or rate limits can be dodged or shared.
+    'NUM_PROXIES': config('NUM_PROXIES', default=0, cast=int),
 }
 
-# JWT
+# Session: see users/session.py
 SIMPLE_JWT = {
-    'ACCESS_TOKEN_LIFETIME': timedelta(
-        minutes=int(config('JWT_ACCESS_TOKEN_LIFETIME_MINUTES', default=1440))
-    ),
-    'REFRESH_TOKEN_LIFETIME': timedelta(
-        days=int(config('JWT_REFRESH_TOKEN_LIFETIME_DAYS', default=7))
-    ),
-    'ROTATE_REFRESH_TOKENS': True,
-    'BLACKLIST_AFTER_ROTATION': True,
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=15),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=30),
+    'CHECK_REVOKE_TOKEN': True,  # changing the password ends every session
     'AUTH_HEADER_TYPES': ('Bearer',),
 }
+REFRESH_COOKIE_NAME = 'agenda_refresh'
+REFRESH_COOKIE_PATH = '/api/auth/'
+# HTTPS only. Browsers accept Secure cookies on http://localhost, so local development
+# works too; set it to False only if your browser refuses (e.g. Safari on localhost).
+REFRESH_COOKIE_SECURE = config('REFRESH_COOKIE_SECURE', default=True, cast=bool)
 
 # CORS
-CORS_ALLOWED_ORIGINS = [
-    config('FRONTEND_URL', default='http://localhost:5173'),
-]
+# Where the web app lives: CORS and the links sent by email (invitations)
+FRONTEND_URL = config('FRONTEND_URL', default='http://localhost:5173').rstrip('/')
+CORS_ALLOWED_ORIGINS = [FRONTEND_URL]
 
-# Celery
-CELERY_BROKER_URL = config('CELERY_BROKER_URL', default='redis://localhost:6379/0')
-CELERY_RESULT_BACKEND = config('CELERY_RESULT_BACKEND', default='redis://localhost:6379/1')
-CELERY_TIMEZONE = 'America/Bogota'
+# Background tasks: stored in PostgreSQL, run by `manage.py db_worker`
+TASKS = {'default': {'BACKEND': 'django_tasks_db.DatabaseBackend'}}
+
+# Email: printed in the console unless a Resend key is set (Resend over SMTP)
+DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='Agenda <no-responder@localhost>')
+RESEND_API_KEY = config('RESEND_API_KEY', default='')
+if RESEND_API_KEY:
+    EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+    EMAIL_HOST = 'smtp.resend.com'
+    EMAIL_PORT = 465
+    EMAIL_USE_SSL = True
+    EMAIL_HOST_USER = 'resend'
+    EMAIL_HOST_PASSWORD = RESEND_API_KEY
+    EMAIL_TIMEOUT = 10
+    if DEFAULT_FROM_EMAIL.endswith('@localhost>'):
+        raise ImproperlyConfigured(
+            'With RESEND_API_KEY set, DEFAULT_FROM_EMAIL must use a domain verified in Resend.'
+        )
+else:
+    EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'

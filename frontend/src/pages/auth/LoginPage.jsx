@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
-import { useForm } from 'react-hook-form'
+import { useNavigate, useLocation, Link } from 'react-router-dom'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import toast from 'react-hot-toast'
-import api from '../../services/api'
-import useAuthStore from '../../store/authStore'
+import { logIn } from '../../services/session'
+import { nextPage } from '../../lib/next'
 import PasswordInput from '../../components/PasswordInput'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
@@ -19,20 +19,23 @@ const schema = z.object({
 
 export default function LoginPage() {
   const navigate = useNavigate()
-  const { login } = useAuthStore()
+  const { search } = useLocation()
+  const fromInvitation = nextPage(search) !== '/dashboard'
   const [loading, setLoading] = useState(false)
 
-  const { register, handleSubmit, formState: { errors } } = useForm({
-    resolver: zodResolver(schema)
+  const { register, handleSubmit, control, formState: { errors } } = useForm({
+    resolver: zodResolver(schema),
+    // Coming from an invitation, the email is already known
+    defaultValues: { email: new URLSearchParams(search).get('email') ?? '' },
   })
+  const email = useWatch({ control, name: 'email' })
 
   const onSubmit = async (data) => {
     setLoading(true)
     try {
-      const response = await api.post('/auth/token/', data)
-      login(response.data)
-      toast.success('Bienvenido')
-      navigate('/dashboard')
+      await logIn(data)
+      toast.success('Bienvenido de nuevo')
+      navigate(nextPage(search))
     } catch (error) {
       if (error.response?.status === 401) {
         toast.error('El correo o la contraseña no coinciden. Revísalos e inténtalo de nuevo.')
@@ -47,11 +50,15 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50">
+    <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <CardTitle className="text-2xl">Agenda SaaS</CardTitle>
-          <CardDescription>Inicia sesión en tu cuenta</CardDescription>
+          <CardDescription>
+            {fromInvitation
+              ? 'Entra con tu correo y tu contraseña para aceptar la invitación.'
+              : 'Entra con tu correo y tu contraseña.'}
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
@@ -74,16 +81,29 @@ export default function LoginPage() {
                 {...register('password')}
               />
               {errors.password && <p className="text-sm text-red-600">{errors.password.message}</p>}
+              {/* The email goes in the router state, not the address, so it stays out of logs */}
+              <div className="flex justify-end">
+                <Link
+                  to="/recuperar-clave"
+                  state={{ email: email?.trim() ?? '' }}
+                  className="inline-flex min-h-11 items-center text-sm font-semibold text-blue-600 hover:underline"
+                >
+                  ¿Olvidaste tu contraseña?
+                </Link>
+              </div>
             </div>
             <Button type="submit" className="w-full" disabled={loading}>
               {loading ? 'Iniciando sesión...' : 'Iniciar sesión'}
             </Button>
-            <p className="text-center text-sm text-gray-600">
-              ¿No tienes cuenta?{' '}
-              <Link to="/register" className="text-blue-600 hover:underline">
-                Regístrate
-              </Link>
-            </p>
+            {/* An invited professional must not end up creating a new business */}
+            {!fromInvitation && (
+              <p className="text-center text-sm text-gray-600">
+                ¿No tienes cuenta?{' '}
+                <Link to="/register" className="text-blue-600 hover:underline">
+                  Regístrate
+                </Link>
+              </p>
+            )}
           </form>
         </CardContent>
       </Card>

@@ -1,6 +1,8 @@
-from datetime import datetime, timedelta
+import logging
+from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
@@ -8,9 +10,38 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
 from businesses.models import Business, Professional, Service
+from core.tenancy import agenda_of, business_view, professionals_of
+from notifications.tasks import send_booking_confirmation
 
 from .models import Appointment, Schedule
 from .serializers import AppointmentSerializer, ScheduleSerializer, TimeBlockSerializer
+from .services.availability import TAKEN, BookingError, book, free_slots, is_overlap
+
+logger = logging.getLogger(__name__)
+
+
+def notify_owner(appointment):
+    """Queue the owner's email once the booking is committed, so the worker always finds it.
+    A problem here only logs: the booking is already saved."""
+
+    def enqueue():
+        try:
+            send_booking_confirmation.enqueue(appointment.pk)
+        except Exception:
+            logger.exception('Could not queue the confirmation for appointment %s', appointment.pk)
+
+    transaction.on_commit(enqueue)
+
+
+BAD_DATE = 'Revisa la fecha: debe tener el formato AAAA-MM-DD, por ejemplo 2027-01-15.'
+
+
+def is_date(value):
+    try:
+        datetime.strptime(value, '%Y-%m-%d')
+    except ValueError:
+        return False
+    return True
 
 
 def parse_business_datetime(value, tz):
@@ -23,11 +54,11 @@ def parse_business_datetime(value, tz):
 
 @api_view(['GET', 'POST'])
 @permission_classes([IsAuthenticated])
+@business_view(staff_can=('GET',))
 def schedules(request, professional_id):
     try:
-        business = Business.objects.get(owner=request.user)
-        professional = business.professionals.get(pk=professional_id)
-    except (Business.DoesNotExist, Professional.DoesNotExist):
+        professional = professionals_of(request).get(pk=professional_id)
+    except Professional.DoesNotExist:
         return Response({'error': 'No encontrado'}, status=status.HTTP_404_NOT_FOUND)
 
     if request.method == 'GET':
@@ -45,12 +76,12 @@ def schedules(request, professional_id):
 
 @api_view(['PUT', 'DELETE'])
 @permission_classes([IsAuthenticated])
+@business_view()
 def schedule_detail(request, professional_id, pk):
     try:
-        business = Business.objects.get(owner=request.user)
-        professional = business.professionals.get(pk=professional_id)
+        professional = professionals_of(request).get(pk=professional_id)
         schedule = professional.schedules.get(pk=pk)
-    except (Business.DoesNotExist, Professional.DoesNotExist, Schedule.DoesNotExist):
+    except (Professional.DoesNotExist, Schedule.DoesNotExist):
         return Response({'error': 'No encontrado'}, status=status.HTTP_404_NOT_FOUND)
 
     if request.method == 'PUT':
@@ -67,11 +98,11 @@ def schedule_detail(request, professional_id, pk):
 
 @api_view(['GET', 'POST'])
 @permission_classes([IsAuthenticated])
+@business_view(staff_can=('GET', 'POST'))
 def time_blocks(request, professional_id):
     try:
-        business = Business.objects.get(owner=request.user)
-        professional = business.professionals.get(pk=professional_id)
-    except (Business.DoesNotExist, Professional.DoesNotExist):
+        professional = professionals_of(request).get(pk=professional_id)
+    except Professional.DoesNotExist:
         return Response({'error': 'No encontrado'}, status=status.HTTP_404_NOT_FOUND)
 
     if request.method == 'GET':
@@ -91,7 +122,7 @@ def time_blocks(request, professional_id):
 @permission_classes([AllowAny])
 def available_slots(request, business_slug, professional_id, service_id):
     try:
-        business = Business.objects.get(slug=business_slug)
+        business = Business.objects.get(slug=business_slug, is_active=True)
         professional = business.professionals.get(pk=professional_id, is_active=True)
         service = business.services.get(pk=service_id, is_active=True)
     except (Business.DoesNotExist, Professional.DoesNotExist, Service.DoesNotExist):
@@ -121,53 +152,13 @@ def available_slots(request, business_slug, professional_id, service_id):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    day_of_week = selected_date.weekday()
-    try:
-        schedule = professional.schedules.get(day_of_week=day_of_week, is_working=True)
-    except Schedule.DoesNotExist:
-        return Response({'slots': []})
-
-    duration = timedelta(minutes=service.duration_minutes)
-    slots = []
-    now = timezone.now()
-    current = datetime.combine(selected_date, schedule.start_time, tzinfo=business_tz)
-    end = datetime.combine(selected_date, schedule.end_time, tzinfo=business_tz)
-
-    # Filter by overlap with the working day, not by calendar date: a date lookup uses the
-    # server's zone and misses blocks that started the day before.
-    existing_appointments = professional.appointments.filter(
-        start_datetime__lt=end, end_datetime__gt=current, status__in=['confirmed', 'pending']
+    slots = free_slots(professional, service, selected_date)
+    return Response(
+        {
+            'date': date_str,
+            'slots': [slot.astimezone(business_tz).strftime('%H:%M') for slot in slots],
+        }
     )
-    time_blocks_list = professional.time_blocks.filter(
-        start_datetime__lt=end, end_datetime__gt=current
-    )
-
-    while current + duration <= end:
-        slot_end = current + duration
-        is_available = True
-
-        # No mostrar slots en el pasado
-        if slot_end <= now:
-            current += duration
-            continue
-
-        for apt in existing_appointments:
-            if current < apt.end_datetime and slot_end > apt.start_datetime:
-                is_available = False
-                break
-
-        if is_available:
-            for block in time_blocks_list:
-                if current < block.end_datetime and slot_end > block.start_datetime:
-                    is_available = False
-                    break
-
-        if is_available:
-            slots.append(current.strftime('%H:%M'))
-
-        current += duration
-
-    return Response({'date': date_str, 'slots': slots})
 
 
 @api_view(['GET'])
@@ -178,13 +169,20 @@ def public_business(request, business_slug):
     except Business.DoesNotExist:
         return Response({'error': 'Negocio no encontrado'}, status=status.HTTP_404_NOT_FOUND)
 
-    from businesses.serializers import BusinessSerializer, ProfessionalSerializer, ServiceSerializer
+    from businesses.serializers import (
+        BusinessSerializer,
+        PublicProfessionalSerializer,
+        ServiceSerializer,
+    )
 
     data = {
         'business': BusinessSerializer(business).data,
         'services': ServiceSerializer(business.services.filter(is_active=True), many=True).data,
-        'professionals': ProfessionalSerializer(
-            business.professionals.filter(is_active=True), many=True
+        'professionals': PublicProfessionalSerializer(
+            business.professionals.filter(is_active=True)
+            .select_related('user')
+            .prefetch_related('services'),
+            many=True,
         ).data,
     }
     return Response(data)
@@ -228,43 +226,19 @@ def create_appointment(request, business_slug):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    # Validar que la cita no sea en el pasado
-    if start_datetime <= timezone.now():
-        return Response(
-            {'error': 'No puedes agendar una cita en el pasado'}, status=status.HTTP_400_BAD_REQUEST
-        )
-
-    end_datetime = start_datetime + timedelta(minutes=service.duration_minutes)
-
-    conflict = professional.appointments.filter(
-        start_datetime__lt=end_datetime,
-        end_datetime__gt=start_datetime,
-        status__in=['confirmed', 'pending'],
-    ).exists()
-
-    if conflict:
-        return Response(
-            {'error': 'Ese horario ya esta ocupado'}, status=status.HTTP_400_BAD_REQUEST
-        )
-
-    appointment = Appointment.objects.create(
-        business=business,
-        professional=professional,
-        service=service,
-        client_name=client_name,
-        client_phone=client_phone,
-        start_datetime=start_datetime,
-        end_datetime=end_datetime,
-        status='confirmed',
-    )
-
-    # Enviar notificación al dueño del negocio
     try:
-        from notifications.services import send_confirmation
+        appointment = book(
+            professional,
+            service,
+            start_datetime,
+            client_name=client_name,
+            client_phone=client_phone,
+            status='confirmed',
+        )
+    except BookingError as error:
+        return Response({'error': str(error)}, status=status.HTTP_400_BAD_REQUEST)
 
-        send_confirmation(appointment)
-    except Exception:
-        pass
+    notify_owner(appointment)
 
     serializer = AppointmentSerializer(appointment)
     return Response(serializer.data, status=status.HTTP_201_CREATED)
@@ -272,20 +246,17 @@ def create_appointment(request, business_slug):
 
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
+@business_view(staff_can=('GET',))
 def appointment_list(request):
-    try:
-        business = Business.objects.get(owner=request.user)
-    except Business.DoesNotExist:
-        return Response(
-            {'error': 'No tienes un negocio registrado'}, status=status.HTTP_404_NOT_FOUND
-        )
 
     date_str = request.query_params.get('date')
     status_filter = request.query_params.get('status')
 
-    appointments = business.appointments.all().order_by('start_datetime')
+    appointments = agenda_of(request).order_by('start_datetime')
 
     if date_str:
+        if not is_date(date_str):
+            return Response({'error': BAD_DATE}, status=status.HTTP_400_BAD_REQUEST)
         appointments = appointments.filter(start_datetime__date=date_str)
 
     if status_filter:
@@ -297,11 +268,11 @@ def appointment_list(request):
 
 @api_view(['GET', 'PUT'])
 @permission_classes([IsAuthenticated])
+@business_view(staff_can=('GET', 'PUT'))
 def appointment_detail(request, pk):
     try:
-        business = Business.objects.get(owner=request.user)
-        appointment = business.appointments.get(pk=pk)
-    except (Business.DoesNotExist, Appointment.DoesNotExist):
+        appointment = agenda_of(request).get(pk=pk)
+    except Appointment.DoesNotExist:
         return Response({'error': 'No encontrado'}, status=status.HTTP_404_NOT_FOUND)
 
     if request.method == 'GET':
@@ -324,20 +295,23 @@ def appointment_detail(request, pk):
         if notes is not None:
             appointment.notes = notes
 
-        appointment.save()
+        try:
+            with transaction.atomic():
+                appointment.save()
+        except IntegrityError as error:
+            # Reactivating a cancelled appointment whose time was taken meanwhile
+            if not is_overlap(error):
+                raise
+            return Response({'error': TAKEN}, status=status.HTTP_400_BAD_REQUEST)
         serializer = AppointmentSerializer(appointment)
         return Response(serializer.data)
 
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
+@business_view(staff_can=('POST',))
 def manual_appointment(request):
-    try:
-        business = Business.objects.get(owner=request.user)
-    except Business.DoesNotExist:
-        return Response(
-            {'error': 'No tienes un negocio registrado'}, status=status.HTTP_404_NOT_FOUND
-        )
+    business = request.business
 
     professional_id = request.data.get('professional_id')
     service_id = request.data.get('service_id')
@@ -349,7 +323,7 @@ def manual_appointment(request):
         return Response({'error': 'Faltan campos obligatorios'}, status=status.HTTP_400_BAD_REQUEST)
 
     try:
-        professional = business.professionals.get(pk=professional_id, is_active=True)
+        professional = professionals_of(request).get(pk=professional_id, is_active=True)
         service = business.services.get(pk=service_id, is_active=True)
     except (Professional.DoesNotExist, Service.DoesNotExist):
         return Response(
@@ -364,44 +338,20 @@ def manual_appointment(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    # Validar que la cita no sea en el pasado
-    if start_datetime <= timezone.now():
-        return Response(
-            {'error': 'No puedes agendar una cita en el pasado'}, status=status.HTTP_400_BAD_REQUEST
-        )
-
-    end_datetime = start_datetime + timedelta(minutes=service.duration_minutes)
-
-    conflict = professional.appointments.filter(
-        start_datetime__lt=end_datetime,
-        end_datetime__gt=start_datetime,
-        status__in=['confirmed', 'pending'],
-    ).exists()
-
-    if conflict:
-        return Response(
-            {'error': 'Ese horario ya está ocupado'}, status=status.HTTP_400_BAD_REQUEST
-        )
-
-    appointment = Appointment.objects.create(
-        business=business,
-        professional=professional,
-        service=service,
-        client_name=client_name,
-        client_phone=client_phone,
-        start_datetime=start_datetime,
-        end_datetime=end_datetime,
-        status='confirmed',
-        notes=request.data.get('notes', ''),
-    )
-
-    # Enviar notificación al dueño del negocio
     try:
-        from notifications.services import send_confirmation
+        appointment = book(
+            professional,
+            service,
+            start_datetime,
+            client_name=client_name,
+            client_phone=client_phone,
+            status='confirmed',
+            notes=request.data.get('notes', ''),
+        )
+    except BookingError as error:
+        return Response({'error': str(error)}, status=status.HTTP_400_BAD_REQUEST)
 
-        send_confirmation(appointment)
-    except Exception:
-        pass
+    notify_owner(appointment)
 
     serializer = AppointmentSerializer(appointment)
     return Response(serializer.data, status=status.HTTP_201_CREATED)
@@ -409,19 +359,16 @@ def manual_appointment(request):
 
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
+@business_view()
 def reports(request):
-    try:
-        business = Business.objects.get(owner=request.user)
-    except Business.DoesNotExist:
-        return Response(
-            {'error': 'No tienes un negocio registrado'}, status=status.HTTP_404_NOT_FOUND
-        )
 
     date_from = request.query_params.get('date_from')
     date_to = request.query_params.get('date_to')
 
-    appointments = business.appointments.all()
+    appointments = request.business.appointments.all()
 
+    if not all(is_date(value) for value in (date_from, date_to) if value):
+        return Response({'error': BAD_DATE}, status=status.HTTP_400_BAD_REQUEST)
     if date_from:
         appointments = appointments.filter(start_datetime__date__gte=date_from)
     if date_to:
@@ -446,8 +393,7 @@ def reports(request):
     )
 
     total_revenue = (
-        appointments.filter(status='completed').aggregate(revenue=Sum('service__price'))['revenue']
-        or 0
+        appointments.filter(status='completed').aggregate(revenue=Sum('price'))['revenue'] or 0
     )
 
     return Response(
@@ -463,7 +409,7 @@ def reports(request):
             },
             'revenue': {
                 'total': float(total_revenue),
-                'currency': business.currency,
+                'currency': request.business.currency,
             },
             'top_services': list(top_services),
             'top_professionals': list(top_professionals),

@@ -1,11 +1,18 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { useEffect } from 'react'
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { queryClient } from './lib/queryClient'
 import { Toaster } from 'react-hot-toast'
 import useAuthStore from './store/authStore'
+import { startSession } from './services/session'
+import { Button } from './components/ui/button'
 
 // Auth
 import LoginPage from './pages/auth/LoginPage'
 import RegisterPage from './pages/auth/RegisterPage'
+import ForgotPasswordPage from './pages/auth/ForgotPasswordPage'
+import ResetPasswordPage from './pages/auth/ResetPasswordPage'
+import ConfirmEmailPage from './pages/auth/ConfirmEmailPage'
 
 // Dashboard
 import DashboardLayout from './components/layout/DashboardLayout'
@@ -17,24 +24,52 @@ import SettingsPage from './pages/dashboard/SettingsPage'
 
 // Public
 import BookingPage from './pages/public/BookingPage'
+import { useMe } from './hooks/useMe'
+import InvitationPage from './pages/public/InvitationPage'
+import { nextPage } from './lib/next'
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      // Retry only connection or server problems: a 4xx answer will not change by asking again
-      retry: (failures, error) => !(error.response?.status < 500) && failures < 3,
-    },
-  },
-})
+
+function SessionGate({ children }) {
+  const status = useAuthStore((state) => state.status)
+  useEffect(() => {
+    if (status === 'idle') startSession()
+  }, [status])
+  if (status === 'idle' || status === 'checking') {
+    return (
+      <div className="min-h-screen flex items-center justify-center text-gray-500" role="status">
+        Cargando...
+      </div>
+    )
+  }
+  if (status === 'offline') {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4 p-6 text-center">
+        <p className="text-gray-700">
+          No pudimos conectarnos. Revisa tu internet e inténtalo de nuevo.
+        </p>
+        <Button onClick={startSession}>Intentar de nuevo</Button>
+      </div>
+    )
+  }
+  return children
+}
 
 function PrivateRoute({ children }) {
-  const { isAuthenticated } = useAuthStore()
-  return isAuthenticated ? children : <Navigate to="/login" />
+  const status = useAuthStore((state) => state.status)
+  return <SessionGate>{status === 'in' ? children : <Navigate to="/login" />}</SessionGate>
+}
+
+// Pages only the owner uses; a professional who opens one goes back to their agenda
+function OwnerRoute({ children }) {
+  const { data: me, isLoading } = useMe()
+  if (isLoading) return null
+  return me?.role === 'owner' ? children : <Navigate to="/dashboard" replace />
 }
 
 function PublicRoute({ children }) {
-  const { isAuthenticated } = useAuthStore()
-  return !isAuthenticated ? children : <Navigate to="/dashboard" />
+  const status = useAuthStore((state) => state.status)
+  const { search } = useLocation()
+  return <SessionGate>{status === 'in' ? <Navigate to={nextPage(search)} /> : children}</SessionGate>
 }
 
 export default function App() {
@@ -47,14 +82,19 @@ export default function App() {
           <Route path="/login" element={<PublicRoute><LoginPage /></PublicRoute>} />
           <Route path="/register" element={<PublicRoute><RegisterPage /></PublicRoute>} />
           <Route path="/book/:slug" element={<BookingPage />} />
+          <Route path="/invitacion/:token" element={<SessionGate><InvitationPage /></SessionGate>} />
+          {/* Links we email: they work with or without a session open */}
+          <Route path="/recuperar-clave" element={<ForgotPasswordPage />} />
+          <Route path="/recuperar-clave/nueva" element={<ResetPasswordPage />} />
+          <Route path="/confirmar-correo/:token" element={<ConfirmEmailPage />} />
 
           {/* Rutas privadas */}
           <Route path="/dashboard" element={<PrivateRoute><DashboardLayout /></PrivateRoute>}>
             <Route index element={<AgendaPage />} />
-            <Route path="services" element={<ServicesPage />} />
-            <Route path="professionals" element={<ProfessionalsPage />} />
-            <Route path="reports" element={<ReportsPage />} />
-            <Route path="settings" element={<SettingsPage />} />
+            <Route path="services" element={<OwnerRoute><ServicesPage /></OwnerRoute>} />
+            <Route path="professionals" element={<OwnerRoute><ProfessionalsPage /></OwnerRoute>} />
+            <Route path="reports" element={<OwnerRoute><ReportsPage /></OwnerRoute>} />
+            <Route path="settings" element={<OwnerRoute><SettingsPage /></OwnerRoute>} />
           </Route>
 
           {/* Redireccion raiz */}

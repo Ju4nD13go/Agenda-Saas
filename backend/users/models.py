@@ -12,6 +12,8 @@ class EmailUserManager(UserManager):
 class User(AbstractUser):
     email = models.EmailField(unique=True)
     phone = models.CharField(max_length=20, blank=True)
+    # When the person opened the link we emailed them: proof the address is theirs
+    email_verified_at = models.DateTimeField(null=True, blank=True)
 
     USERNAME_FIELD = 'email'
     REQUIRED_FIELDS = ['username']

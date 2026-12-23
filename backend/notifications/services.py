@@ -1,65 +1,88 @@
+import logging
 from zoneinfo import ZoneInfo
 
-from decouple import config
+from django.core.mail import EmailMultiAlternatives
 from django.utils import timezone
-from django.utils.html import format_html, format_html_join
-from sendgrid import SendGridAPIClient
-from sendgrid.helpers.mail import Mail
+from django.utils.html import format_html, format_html_join, strip_tags
+
+from core.formatting import format_time
 
 from .models import Notification
 
+logger = logging.getLogger(__name__)
 
-def send_email(to_email, subject, html_content, appointment, notification_type):
+
+def send_email(to_email, subject, html_content, appointment, notification_type, text=None):
+    """Send one email and record the attempt; never raises, so a mail problem can't break a
+    booking. Locally emails print in the console; in production they go through Resend."""
     if not to_email:
         return False
 
     notification = Notification.objects.create(
         appointment=appointment, type=notification_type, channel='email', status='pending'
     )
-
+    message = EmailMultiAlternatives(
+        subject=subject, body=text or strip_tags(html_content), to=[to_email]
+    )
+    message.attach_alternative(html_content, 'text/html')
     try:
-        message = Mail(
-            from_email=config('DEFAULT_FROM_EMAIL', default='noreply@agendasaas.com'),
-            to_emails=to_email,
-            subject=subject,
-            html_content=html_content,
+        message.send()
+    except Exception as error:
+        # Only the error type: SMTP messages can include the recipient's address
+        reason = type(error).__name__
+        logger.warning(
+            'Email %s for appointment %s failed: %s', notification_type, appointment.pk, reason
         )
-
-        sg = SendGridAPIClient(config('SENDGRID_API_KEY'))
-        sg.send(message)
-
-        notification.status = 'sent'
-        notification.sent_at = timezone.now()
-        notification.save()
-        return True
-
-    except Exception as e:
         notification.status = 'failed'
-        notification.error_message = str(e)
+        notification.error_message = reason
         notification.save()
         return False
 
+    notification.status = 'sent'
+    notification.sent_at = timezone.now()
+    notification.save()
+    return True
 
-def one_line(text):
-    return ' '.join(str(text).split())
+
+def one_line(text, limit=None):
+    text = ' '.join(str(text).split())
+    if limit and len(text) > limit:
+        return text[: limit - 1].rstrip() + '…'
+    return text
+
+
+def appointment_rows(appointment):
+    start = appointment.start_datetime.astimezone(ZoneInfo(appointment.business.timezone))
+    return [
+        ('Cliente', one_line(appointment.client_name)),
+        ('Teléfono', one_line(appointment.client_phone)),
+        ('Servicio', appointment.service.name),
+        ('Profesional', appointment.professional.user.get_full_name()),
+        ('Fecha', f'{start:%d/%m/%Y}'),
+        ('Hora', format_time(start)),
+    ]
+
+
+def appointment_text(appointment):
+    """The same details as plain text, for email apps that don't show HTML."""
+    return '\n'.join(f'{label}: {value}' for label, value in appointment_rows(appointment))
 
 
 def appointment_table(appointment):
     """Appointment details as HTML. format_html escapes every value: visitors write some of them."""
-    start = appointment.start_datetime.astimezone(ZoneInfo(appointment.business.timezone))
-    time = f'{start.hour % 12 or 12}:{start:%M} {"a. m." if start.hour < 12 else "p. m."}'
-    rows = [
-        ('Cliente', appointment.client_name),
-        ('Teléfono', appointment.client_phone),
-        ('Servicio', appointment.service.name),
-        ('Profesional', appointment.professional.user.get_full_name()),
-        ('Fecha', f'{start:%d/%m/%Y}'),
-        ('Hora', time),
-    ]
+    rows = appointment_rows(appointment)
     return format_html(
         '<table>{}</table>',
         format_html_join('', '<tr><td><strong>{}:</strong></td><td>{}</td></tr>', rows),
     )
+
+
+def owner_email(appointment):
+    """Where the owner's appointment emails go, or None until the owner confirms the address.
+    These emails carry client names and phones: a mistyped address would hand them to a
+    stranger (Ley 1581). The panel asks the owner to confirm it."""
+    owner = appointment.business.owner
+    return owner.email if owner.email_verified_at else None
 
 
 def send_confirmation(appointment):
@@ -70,11 +93,13 @@ def send_confirmation(appointment):
         appointment_table(appointment),
     )
     return send_email(
-        to_email=appointment.business.owner.email,
+        to_email=owner_email(appointment),
         subject=f'Nueva cita agendada - {one_line(appointment.client_name)}',
         html_content=html_content,
         appointment=appointment,
         notification_type='confirmation',
+        text=f'Nueva cita agendada en {appointment.business.name}:\n\n'
+        f'{appointment_text(appointment)}',
     )
 
 
@@ -88,9 +113,114 @@ def send_reminder(appointment, hours_before=24):
         appointment_table(appointment),
     )
     return send_email(
-        to_email=appointment.business.owner.email,
+        to_email=owner_email(appointment),
         subject=f'Recordatorio - Cita de {one_line(appointment.client_name)} {when}',
         html_content=html_content,
         appointment=appointment,
         notification_type='reminder_24h' if hours_before == 24 else 'reminder_1h',
+        text=f'Recuerda que tienes una cita {when} en {appointment.business.name}:\n\n'
+        f'{appointment_text(appointment)}',
+    )
+
+
+def send_invitation(invitation, link):
+    """The invitation email. The link is the key to join the team: it is never logged, and a
+    failure only logs, because the owner can still share the link by WhatsApp. Names are cut
+    short: an owner types them, and the email goes out from our domain."""
+    business = one_line(invitation.business.name, 60)
+    inviter = one_line(invitation.invited_by.first_name, 30) or business
+    html_content = format_html(
+        '<h2>{} te invitó a unirte a {}</h2>'
+        '<p>Únete al equipo de <strong>{}</strong> en Agenda. Ahí podrás ver tus citas del día '
+        'desde el celular.</p>'
+        '<p><a href="{}" style="display:inline-block;background:#15803d;color:#ffffff;'
+        'padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold">'
+        'Aceptar la invitación</a></p>'
+        '<p>Si el botón no abre, copia este enlace en tu navegador:<br>{}</p>'
+        '<p>El enlace sirve durante 7 días. Si tienes dudas, escríbele a {}. Si no esperabas '
+        'este correo, ignóralo.</p>',
+        inviter,
+        business,
+        business,
+        link,
+        link,
+        inviter,
+    )
+    text = (
+        f'{inviter} te invitó a unirte al equipo de {business} en Agenda. Ahí podrás ver tus '
+        'citas del día desde el celular.\n\n'
+        f'Acepta la invitación aquí: {link}\n\n'
+        f'El enlace sirve durante 7 días. Si tienes dudas, escríbele a {inviter}. '
+        'Si no esperabas este correo, ignóralo.'
+    )
+    message = EmailMultiAlternatives(
+        subject=f'{inviter} te invitó a unirte a {business}', body=text, to=[invitation.email]
+    )
+    message.attach_alternative(html_content, 'text/html')
+    try:
+        message.send()
+    except Exception as error:
+        logger.warning('Invitation %s email failed: %s', invitation.pk, type(error).__name__)
+        return False
+    return True
+
+
+def send_link_email(to, subject, lines, button, link, closing, kind):
+    """An email whose point is one link (account emails). The link is a key: it is never
+    logged, and a failure logs only the error type. Never raises."""
+    paragraphs = format_html_join('', '<p>{}</p>', ((line,) for line in lines))
+    html_content = format_html(
+        '{}<p><a href="{}" style="display:inline-block;background:#15803d;color:#ffffff;'
+        'padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold">{}</a></p>'
+        '<p>Si el botón no abre, copia este enlace en tu navegador:<br>{}</p><p>{}</p>',
+        paragraphs,
+        link,
+        button,
+        link,
+        closing,
+    )
+    text = '\n\n'.join([*lines, f'{button}: {link}', closing])
+    message = EmailMultiAlternatives(subject=subject, body=text, to=[to])
+    message.attach_alternative(html_content, 'text/html')
+    try:
+        message.send()
+    except Exception as error:
+        # error, not warning: without this email the person cannot get into their account
+        logger.error('%s email failed: %s', kind, type(error).__name__)
+        return False
+    return True
+
+
+def send_password_reset(user, link):
+    name = one_line(user.first_name, 30)
+    return send_link_email(
+        to=user.email,
+        subject='Crea tu contraseña nueva de Agenda',
+        lines=[
+            f'Hola{" " + name if name else ""}:',
+            'Alguien pidió una contraseña nueva para tu cuenta de Agenda. Si fuiste tú, usa '
+            'este botón. El enlace sirve durante 1 hora y una sola vez.',
+        ],
+        button='Crear contraseña nueva',
+        link=link,
+        closing='Si no la pediste, ignora este correo: tu contraseña actual sigue igual.',
+        kind='Password reset',
+    )
+
+
+def send_email_verification(user, link):
+    name = one_line(user.first_name, 30)
+    return send_link_email(
+        to=user.email,
+        subject='Confirma tu correo en Agenda',
+        lines=[
+            f'Hola{" " + name if name else ""}:',
+            'Confirma que este es tu correo. Así te llegan los avisos de tus citas y puedes '
+            'recuperar tu contraseña si la olvidas.',
+        ],
+        button='Confirmar mi correo',
+        link=link,
+        closing='El enlace sirve durante 3 días. Si no creaste una cuenta en Agenda, ignora '
+        'este correo.',
+        kind='Email verification',
     )

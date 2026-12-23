@@ -71,7 +71,7 @@ class TestAvailableSlots:
         )
 
         assert response.status_code == 200
-        assert response.data['slots'] == ['09:00', '10:00']
+        assert response.data['slots'] == ['09:00', '09:30', '10:00']
 
     def test_existing_appointment_blocks_slot_in_business_timezone(self, api_client):
         tz_name = 'America/Mexico_City'  # UTC-6, one hour behind Bogotá

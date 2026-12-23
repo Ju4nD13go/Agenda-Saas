@@ -1,40 +1,50 @@
-from datetime import timedelta
+"""Work that runs in the background, outside the request.
 
-from celery import shared_task
-from django.utils import timezone
+Tasks are stored in PostgreSQL and run by `manage.py db_worker` (Django 6 tasks + the
+django-tasks-db backend), so there is no Redis or Celery to operate.
+"""
+
+from django.tasks import task
 
 from appointments.models import Appointment
+from users import tokens
+from users.models import User
 
-from .services import send_reminder
-
-
-@shared_task
-def send_reminder_24h():
-    now = timezone.now()
-    target_start = now + timedelta(hours=24)
-    target_end = target_start + timedelta(minutes=30)
-
-    appointments = Appointment.objects.filter(
-        start_datetime__gte=target_start, start_datetime__lt=target_end, status='confirmed'
-    ).exclude(notifications__type='reminder_24h', notifications__status='sent')
-
-    for appointment in appointments:
-        send_reminder(appointment, hours_before=24)
-
-    return f'{appointments.count()} recordatorios 24h enviados'
+from .services import send_confirmation, send_email_verification, send_password_reset
 
 
-@shared_task
-def send_reminder_1h():
-    now = timezone.now()
-    target_start = now + timedelta(hours=1)
-    target_end = target_start + timedelta(minutes=30)
+@task
+def send_booking_confirmation(appointment_id):
+    appointment = (
+        Appointment.objects.select_related('business__owner', 'service', 'professional__user')
+        .filter(pk=appointment_id)
+        .first()
+    )
+    if appointment is None:  # deleted after it was queued: nothing to tell
+        return
+    if appointment.notifications.filter(type='confirmation', status='sent').exists():
+        return  # already sent (the task ran twice)
+    send_confirmation(appointment)
 
-    appointments = Appointment.objects.filter(
-        start_datetime__gte=target_start, start_datetime__lt=target_end, status='confirmed'
-    ).exclude(notifications__type='reminder_1h', notifications__status='sent')
 
-    for appointment in appointments:
-        send_reminder(appointment, hours_before=1)
+# Account emails get only the account id: the link is made here, in the worker, so it is
+# never stored in the task table.
 
-    return f'{appointments.count()} recordatorios 1h enviados'
+
+class EmailNotSent(Exception):
+    """Marks the task as failed, so a lost account email shows up in the admin. The message
+    never includes the link."""
+
+
+@task
+def send_password_reset_email(user_id):
+    user = User.objects.filter(pk=user_id, is_active=True).first()
+    if user is not None and not send_password_reset(user, tokens.password_reset_link(user)):
+        raise EmailNotSent(f'Password reset email for user {user_id} was not sent')
+
+
+@task
+def send_verification_email(user_id):
+    user = User.objects.filter(pk=user_id, is_active=True, email_verified_at=None).first()
+    if user is not None and not send_email_verification(user, tokens.verification_link(user)):
+        raise EmailNotSent(f'Verification email for user {user_id} was not sent')

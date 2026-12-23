@@ -4,21 +4,15 @@ import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import toast from 'react-hot-toast'
-import { Check, Circle } from 'lucide-react'
 import api from '../../services/api'
-import useAuthStore from '../../store/authStore'
+import { logIn } from '../../services/session'
 import PasswordInput from '../../components/PasswordInput'
+import PasswordRules from '../../components/PasswordRules'
+import { meetsPasswordRules } from '../../lib/passwordRules'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
 import { Label } from '../../components/ui/label'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../components/ui/card'
-
-// The backend (AUTH_PASSWORD_VALIDATORS) has the final word: it also rejects common passwords
-// and passwords that look like the person's name or email.
-const passwordRules = [
-  { label: 'Tiene 8 caracteres o más', test: (value) => value.length >= 8 },
-  { label: 'Incluye al menos una letra', test: (value) => /\p{L}/u.test(value) },
-]
 
 const schema = z.object({
   first_name: z.string().trim().min(2, 'Escribe tu nombre'),
@@ -26,14 +20,13 @@ const schema = z.object({
   email: z.string().email('Escribe un correo completo, como nombre@gmail.com'),
   password: z
     .string()
-    .refine((value) => passwordRules.every((rule) => rule.test(value)), {
+    .refine(meetsPasswordRules, {
       message: 'Tu contraseña todavía no cumple los criterios',
     }),
 })
 
 export default function RegisterPage() {
   const navigate = useNavigate()
-  const { login } = useAuthStore()
   const [loading, setLoading] = useState(false)
 
   const { register, handleSubmit, setError, control, formState: { errors } } = useForm({
@@ -63,8 +56,7 @@ export default function RegisterPage() {
     // The account exists from here on: a failure below must not suggest signing up again
     try {
       const { email, password } = data
-      const response = await api.post('/auth/token/', { email, password })
-      login(response.data)
+      await logIn({ email, password })
       toast.success('¡Listo! Tu cuenta está creada.')
       navigate('/dashboard')
     } catch {
@@ -125,25 +117,7 @@ export default function RegisterPage() {
               {errors.password && (
                 <p role="alert" className="text-sm text-red-600">{errors.password.message}</p>
               )}
-              <div id="password-rules" className="space-y-1 text-sm text-gray-600">
-                <p>Tu contraseña debe cumplir esto:</p>
-                <ul className="space-y-1">
-                  {passwordRules.map(({ label, test }) => {
-                    const met = test(password)
-                    const Icon = met ? Check : Circle
-                    return (
-                      <li key={label} className={`flex items-center gap-2 ${met ? 'text-green-700' : ''}`}>
-                        <Icon className="size-4 shrink-0" aria-hidden="true" />
-                        <span>
-                          {label}
-                          <span className="sr-only">{met ? ' (cumplido)' : ' (pendiente)'}</span>
-                        </span>
-                      </li>
-                    )
-                  })}
-                </ul>
-                <p>Evita claves comunes o parecidas a tu nombre o correo.</p>
-              </div>
+              <PasswordRules id="password-rules" password={password} />
             </div>
             <Button type="submit" className="w-full" disabled={loading}>
               {loading ? 'Creando cuenta...' : 'Crear cuenta'}

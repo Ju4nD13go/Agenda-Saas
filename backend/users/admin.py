@@ -10,4 +10,7 @@ class CustomUserAdmin(UserAdmin):
     search_fields = ('email', 'username')
     ordering = ('email',)
 
-    fieldsets = UserAdmin.fieldsets + (('Información adicional', {'fields': ('phone',)}),)
+    fieldsets = UserAdmin.fieldsets + (
+        ('Información adicional', {'fields': ('phone', 'email_verified_at')}),
+    )
+    readonly_fields = ('email_verified_at',)

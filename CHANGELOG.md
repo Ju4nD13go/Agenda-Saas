@@ -1,5 +1,72 @@
 # Cambios
 
+## Semana 3: cuentas y equipo (en curso)
+
+### Para los negocios
+
+- La sesión dura 30 días y se renueva sola con el uso: el dueño casi nunca tiene que volver a iniciar sesión.
+- Si se cae el internet al abrir la app, se muestra "No pudimos conectarnos" con un botón para intentar de nuevo, en vez de sacar a la persona.
+- Cerrar sesión la cierra en todas las pestañas y borra lo que se veía en pantalla. Sin internet, avisa en vez de fingir que la cerró.
+- Al actualizar, todos deben iniciar sesión una vez.
+- Cada profesional del equipo puede entrar con su propia cuenta y ve solo "Mi agenda": sus citas, su horario y sus bloqueos. Puede marcar sus citas como atendidas o agregar una cita para sí mismo.
+- Servicios, Profesionales, Reportes y Configuración quedan solo para el dueño.
+- El panel muestra el nombre del negocio debajo del título.
+- Si ya tienes un negocio e intentas crear otro, ves un mensaje claro en vez de un error.
+- Nueva página "Tu equipo": invitas a un profesional con su correo y le llega un enlace. También puedes mandárselo por WhatsApp o copiarlo. El enlace sirve 7 días y una sola vez.
+- Quien recibe la invitación crea su cuenta desde el enlace (o inicia sesión si ya tiene una) y entra directo a "Mi agenda".
+- Si una invitación vence sin respuesta, "Tu equipo" lo avisa y puedes enviarla de nuevo con un clic.
+- "Yo también atiendo clientes": el dueño se suma como profesional con un clic.
+- Invitar solo por WhatsApp: el dueño escribe el nombre de la persona y el correo queda opcional. Le mandas el enlace por WhatsApp, y quien lo abre crea su cuenta con su propio correo (o entra con la que ya tiene). "Invitaciones enviadas" muestra el nombre y si fue "Por WhatsApp".
+- "¿Olvidaste tu contraseña?" en el inicio de sesión: llega un correo con un enlace para crear una clave nueva (sirve 1 hora y una sola vez) y la persona entra directo a su cuenta.
+- Al crear una cuenta llega un correo para confirmar que el correo es real. Mientras tanto, el panel muestra un aviso con "Enviarme el correo otra vez"; el panel funciona igual, pero los avisos de citas por correo (que llevan datos de los clientes) salen solo cuando el dueño confirma su correo.
+
+### Seguridad
+
+- La sesión ya no se guarda donde el código de la página la pueda leer: la llave corta (15 minutos) vive en memoria y la larga en una cookie protegida.
+- Cerrar sesión la anula de verdad en el servidor, y cambiar la contraseña cierra todas las sesiones abiertas.
+- La base de datos guarda solo el identificador de cada sesión, nunca la llave completa.
+- Un profesional no puede ver ni cambiar las citas de sus compañeros ni los datos de otro negocio. Si el dueño lo desactiva, pierde el acceso al panel.
+- Nadie entra a un equipo sin aceptar: el dueño ya no puede agregar directamente a otra persona. Del enlace solo se guarda una huella (hash), y la página pública de la invitación tiene un límite de intentos.
+- Recuperar la contraseña no revela si un correo tiene cuenta, tiene límite de intentos por visitante y por correo, y al cambiarla se cierran las demás sesiones. Los enlaces no se guardan en la base de datos ni quedan en los registros del servidor (van después del `#`).
+- El registro tiene un límite de intentos por visitante, porque ahora cada cuenta nueva recibe un correo.
+- Un enlace de invitación sin correo funciona como una llave: sirve una sola vez, para una persona nueva. Si lo abre el dueño, alguien del equipo o un profesional que el dueño quitó, se le avisa y el enlace no se gasta: quien fue quitado vuelve solo si el dueño lo invita con su correo. Crear cuentas desde ese enlace tiene el mismo límite que el registro, y al aceptarse la invitación se borran el nombre y el correo que guardaba. La pantalla le recuerda al dueño mandarlo solo a esa persona.
+
+### Para desarrollo
+
+- Correos con el sistema de Django: en la consola durante el desarrollo y por Resend (SMTP) en producción. Sale SendGrid.
+- Tareas en segundo plano con Django 6 guardadas en PostgreSQL (`manage.py db_worker`). Salen Celery y Redis.
+- Recordatorios con `manage.py send_reminders`, para correr con cron.
+- Modelo `Membership` (dueño o profesional) y una sola capa `core/tenancy.py` que decide el negocio de cada petición del panel. Nuevo `GET /api/users/me/`.
+- Si una persona pertenece a dos negocios, la migración se detiene y dice qué cuentas revisar.
+
+## Semana 2: reservas confiables (diciembre de 2026)
+
+Las reservas ya no pueden quedar mal hechas: las reglas viven en un solo lugar y la base de datos impide citas cruzadas.
+
+### Para los negocios
+
+- Nadie puede reservar fuera del horario de un profesional, en un bloqueo, en el pasado, a una hora ya ocupada o con un servicio que el profesional no hace. Vale igual para la reserva del cliente y para la cita que agrega el dueño.
+- Si una hora no se puede, el mensaje dice por qué y qué hacer, por ejemplo: "Pedro atiende ese día de 9:00 a. m. a 6:00 p. m. Elige una hora en ese horario."
+- Dos clientes que reservan la misma hora al mismo tiempo ya no quedan cruzados: uno la obtiene y el otro ve "Esa hora ya no está disponible".
+- Las horas libres empiezan cada 30 minutos desde la apertura (9:00, 9:30, 10:00...), así no quedan huecos sueltos en la agenda. Se puede reservar hasta un año adelante.
+- Cada cita guarda el precio y la duración del momento en que se reservó: si subes un precio, los ingresos de días pasados no cambian.
+- Importante: un profesional sin servicios asignados ya no recibe reservas. Asígnale sus servicios.
+- Agregar un profesional muestra un mensaje claro si no se puede (correo mal escrito, sin cuenta o en otro negocio). Solo se le pueden asignar servicios activos.
+- Una fecha mal escrita en la agenda o en los reportes explica el formato correcto en vez de fallar.
+
+### Privacidad
+
+- La página pública del negocio ya no muestra el correo de los profesionales ni servicios inactivos.
+- Para el cliente, un bloqueo del profesional (almuerzo, cita médica) se ve igual que una hora ocupada.
+- Un negocio no puede asignar a sus profesionales servicios de otro negocio.
+
+### Para desarrollo
+
+- `appointments/services/availability.py`: `validate_booking`, `free_slots` y `book` (transacción con bloqueo del profesional).
+- Restricción de exclusión `no_overlapping_active_appointments` en PostgreSQL (requiere `btree_gist`).
+- Suite de aislamiento entre negocios para todos los endpoints; la CI falla si la cobertura de `appointments` baja del 80 % (hoy 88 %). 192 pruebas.
+- La migración `businesses.0005` borra asignaciones de servicios entre negocios y no se puede deshacer.
+
 ## Semana 1: seguridad y entorno (diciembre de 2026)
 
 Primera base estable del proyecto. Todavía no hay negocios usando la plataforma.

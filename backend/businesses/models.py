@@ -60,3 +60,61 @@ class Professional(models.Model):
 
     def __str__(self):
         return f'{self.user.get_full_name()} - {self.business.name}'
+
+
+class Membership(models.Model):
+    """Who can enter a business's panel. In the beta a person belongs to one business."""
+
+    OWNER = 'owner'
+    STAFF = 'staff'
+    ROLE_CHOICES = [(OWNER, 'Dueño'), (STAFF, 'Profesional')]
+
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='membership')
+    business = models.ForeignKey(Business, on_delete=models.CASCADE, related_name='memberships')
+    role = models.CharField(max_length=10, choices=ROLE_CHOICES)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['business'], condition=models.Q(role='owner'), name='one_owner_per_business'
+            )
+        ]
+
+    def __str__(self):
+        return f'{self.user} - {self.business} ({self.get_role_display()})'
+
+
+class Invitation(models.Model):
+    """An owner invites someone; they join the team only by opening the link.
+
+    With an email, the link goes by email too and only that account can use it. Without one
+    (shared on WhatsApp), the link is the only key: the person writes their own email when
+    they accept. Only a hash of the link's token is stored: whoever reads the database
+    can't use it.
+    """
+
+    business = models.ForeignKey(Business, on_delete=models.CASCADE, related_name='invitations')
+    # Who the link is for, so the owner can tell pending invitations apart
+    name = models.CharField(max_length=60, blank=True)
+    email = models.EmailField(blank=True)
+    token_hash = models.CharField(max_length=64, unique=True)
+    services = models.ManyToManyField(Service, blank=True, related_name='+')
+    invited_by = models.ForeignKey(User, on_delete=models.CASCADE, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    accepted_at = models.DateTimeField(null=True, blank=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['business', 'email'],
+                condition=models.Q(accepted_at__isnull=True, cancelled_at__isnull=True)
+                & ~models.Q(email=''),
+                name='one_open_invitation_per_email',
+            )
+        ]
+
+    def __str__(self):
+        return f'{self.name or self.email} → {self.business}'

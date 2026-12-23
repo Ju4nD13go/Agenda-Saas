@@ -22,7 +22,7 @@ cd Agenda-Saas
 docker compose up -d
 ```
 
-PostgreSQL queda en `localhost:5433` (y Redis en `6379`, para los recordatorios).
+PostgreSQL queda en `localhost:5433`. Si tenías el contenedor `agenda_redis` de versiones anteriores, ya no se usa: `docker compose up -d --remove-orphans` lo quita.
 
 ### 2. Backend
 
@@ -41,6 +41,13 @@ uv run python manage.py migrate
 uv run pytest                            # todo debe salir en verde
 uv run python manage.py createsuperuser  # opcional, para entrar a /admin
 uv run python manage.py runserver        # http://localhost:8000
+```
+
+En otra terminal, el worker que envía los correos en segundo plano (se muestran en esa consola mientras no haya `RESEND_API_KEY`):
+
+```bash
+cd backend
+uv run python manage.py db_worker
 ```
 
 ### 3. Frontend
@@ -66,7 +73,10 @@ Antes de cada commit se corren ruff, limpieza de espacios y un bloqueo que impid
 
 | Comando | Para qué |
 | --- | --- |
-| `docker compose up -d` / `docker compose down` | Encender / apagar PostgreSQL y Redis |
+| `docker compose up -d` / `docker compose down` | Encender / apagar PostgreSQL |
+| `uv run python manage.py db_worker` | Ejecutar las tareas en segundo plano: correos de citas, recuperar la contraseña y confirmar el correo |
+| `uv run python manage.py send_reminders` | Enviar los recordatorios de 24 h y 1 h (en producción, cada 15 minutos con cron) |
+| `uv run python manage.py prune_invitations` | Borrar invitaciones vencidas, aceptadas o canceladas hace más de 30 días (en producción, una vez al día con cron) |
 | `uv run pytest` | Pruebas del backend |
 | `uv run ruff check . && uv run ruff format .` | Lint y formato del backend |
 | `uv run python manage.py makemigrations` | Crear migraciones |

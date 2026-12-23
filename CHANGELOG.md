@@ -13,8 +13,9 @@
 
 - Un correo sin confirmar ya no sirve para quedarse con una cuenta. Antes, si alguien se registraba con un correo mal escrito (como `gmial.com`), quien controlara ese correo podía crear una contraseña nueva y entrar al panel con los datos de los clientes. Ahora, mientras el correo no esté confirmado, solo la contraseña abre la cuenta, y confirmar el correo exige estar dentro de la cuenta. Lo encontró la auditoría del release de la semana 3.
 - Abrir el enlace de confirmación ya no confirma el correo por sí solo, así que los programas que revisan los enlaces de los correos no lo confirman por error.
+- Cambiar el correo de una cuenta (por ejemplo, desde el admin) deja el correo nuevo sin confirmar. Antes heredaba la confirmación del anterior.
 - Nueva variable `SUPPORT_WHATSAPP`: el número de soporte, con el indicativo del país. En producción es obligatoria (`manage.py check --deploy` la revisa).
-
+- Nuevo comando `manage.py unlock_login <correo>`: desbloquea un correo que tuvo muchos intentos fallidos. Los pasos para ayudar a alguien que no puede entrar están en `docs/soporte.md`.
 - Llenar la caché de los límites de intentos (por ejemplo, abriendo la página pública desde miles de direcciones) ya no borra los contadores de nadie: cuando la tabla se llena, solo se borran los que ya vencieron. Si alguien la inunda, el log del servidor lo avisa. Lo encontró la auditoría del release de la semana 3.
 
 ## Semana 3: cuentas y equipo (diciembre de 2026)

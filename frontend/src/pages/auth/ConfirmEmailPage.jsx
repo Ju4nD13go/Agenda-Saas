@@ -22,8 +22,8 @@ function Frame({ title, children, action }) {
   )
 }
 
-const goToAgenda = (label) => (
-  <Button asChild className="w-full min-h-11">
+const goToAgenda = (label, variant) => (
+  <Button asChild variant={variant} className="w-full min-h-11">
     <Link to="/dashboard">{label}</Link>
   </Button>
 )
@@ -130,7 +130,7 @@ function ConfirmAs({ token, loginLink }) {
             <Button className="w-full min-h-11" onClick={switchAccount}>
               Entrar con otra cuenta
             </Button>
-            {goToAgenda('Seguir en esta cuenta')}
+            {goToAgenda('Seguir en esta cuenta', 'outline')}
           </>
         }
       >
@@ -139,7 +139,7 @@ function ConfirmAs({ token, loginLink }) {
       </Frame>
     )
   }
-  if (confirm.isError && response) {
+  if (confirm.isError && response?.status === 400) {
     return (
       <Frame title="Este enlace ya no sirve" action={goToAgenda('Ir a mi cuenta')}>
         El enlace vence a los 3 días. En tu cuenta, en el aviso amarillo de arriba, toca
@@ -155,7 +155,9 @@ function ConfirmAs({ token, loginLink }) {
         <>
           {confirm.isError && (
             <p role="alert" className="text-sm text-red-700">
-              No pudimos conectarnos. Revisa tu internet e inténtalo de nuevo.
+              {response
+                ? 'Tuvimos un problema de nuestro lado. Inténtalo de nuevo en unos minutos.'
+                : 'No pudimos conectarnos. Revisa tu internet e inténtalo de nuevo.'}
             </p>
           )}
           <Button

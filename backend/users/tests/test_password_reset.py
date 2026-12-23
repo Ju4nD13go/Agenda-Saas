@@ -222,6 +222,19 @@ def test_the_help_message_says_which_account_it_is(nora, mailoutbox):
     assert 'nora@example.com' in parse_qs(urlparse(link).query)['text'][0]
 
 
+def test_an_email_with_a_plus_reaches_whatsapp_intact(nora, mailoutbox):
+    """In a URL a bare + turns into a space: it must travel encoded."""
+    from urllib.parse import parse_qs, urlparse
+
+    nora.email = 'nora+barberia@example.com'
+    nora.save()
+    forgot(nora.email)
+
+    link = re.search(r'https://wa\.me/\S+', mailoutbox[0].body).group(0)
+    assert '%2B' in link
+    assert 'nora+barberia@example.com' in parse_qs(urlparse(link).query)['text'][0]
+
+
 def test_without_a_support_number_the_help_email_still_goes_out(nora, mailoutbox, settings):
     settings.SUPPORT_WHATSAPP = ''
     forgot(nora.email)

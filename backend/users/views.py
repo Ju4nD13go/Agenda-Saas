@@ -190,12 +190,14 @@ def confirm_email(request):
             {'error': 'Este enlace ya no sirve. Pide uno nuevo desde tu cuenta.'},
             status=status.HTTP_400_BAD_REQUEST,
         )
+    # Saying it is another account's link reveals nothing: the link is signed and secret
     if user.pk != request.user.pk:
         return Response(
             {'error': OTHER_ACCOUNT, 'code': 'other_account'},
             status=status.HTTP_400_BAD_REQUEST,
         )
-    updated = User.objects.filter(pk=user.pk, email_verified_at=None).update(
+    # The email again: it may have changed since the link was checked
+    updated = User.objects.filter(pk=user.pk, email=user.email, email_verified_at=None).update(
         email_verified_at=timezone.now()
     )
     if not updated:

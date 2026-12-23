@@ -227,8 +227,8 @@ def send_password_help(user):
     number = settings.SUPPORT_WHATSAPP
     if number:
         lines.append(
-            'Escríbenos por WhatsApp y te ayudamos a entrar. Te haremos unas preguntas para '
-            'saber que la cuenta es tuya.'
+            'Escríbenos por WhatsApp y te ayudamos a entrar. Antes, comprobaremos que la '
+            'cuenta es tuya.'
         )
         message = (
             f'Hola, necesito ayuda para entrar a mi cuenta de Agenda. Mi correo es {user.email}.'

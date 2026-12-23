@@ -62,6 +62,9 @@ class PerEmailThrottle(SimpleRateThrottle):
         email = request.data.get('email') if isinstance(request.data, dict) else None
         if not isinstance(email, str) or not email.strip():
             return None  # the view refuses it anyway
+        return self.key_for(email)
+
+    def key_for(self, email):
         ident = salted_hmac(f'throttle.{self.scope}', email.strip().upper()).hexdigest()
         return self.cache_format % {'scope': self.scope, 'ident': ident}
 

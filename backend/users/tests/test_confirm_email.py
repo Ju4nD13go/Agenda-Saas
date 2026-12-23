@@ -271,3 +271,45 @@ def test_the_confirmation_link_lasts_three_days():
     from users import tokens
 
     assert tokens.VERIFICATION_LIFETIME == dt.timedelta(days=3)
+
+
+# --- A new email starts unconfirmed ---------------------------------------------------------
+
+
+def test_changing_the_email_takes_the_confirmation_away():
+    """Wherever it changes (the admin, the app), the new address hasn't proved anything yet."""
+    laura = UserFactory(email='laura@example.com')
+    assert laura.email_verified_at is not None
+
+    laura.email = 'laura@otro.com'
+    laura.save()
+
+    laura.refresh_from_db()
+    assert laura.email_verified_at is None
+
+
+def test_changing_the_email_with_update_fields_also_takes_it_away():
+    laura = UserFactory(email='laura@example.com')
+    laura.email = 'laura@otro.com'
+    laura.save(update_fields=['email'])
+
+    laura.refresh_from_db()
+    assert laura.email_verified_at is None
+
+
+def test_only_capital_letters_changing_keeps_it():
+    laura = UserFactory(email='laura@example.com')
+    laura.email = 'Laura@Example.com'
+    laura.save()
+
+    laura.refresh_from_db()
+    assert laura.email_verified_at is not None
+
+
+def test_saving_other_fields_keeps_it():
+    laura = UserFactory(email='laura@example.com')
+    laura.first_name = 'Laura María'
+    laura.save()
+
+    laura.refresh_from_db()
+    assert laura.email_verified_at is not None

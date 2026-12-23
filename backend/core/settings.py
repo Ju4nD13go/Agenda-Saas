@@ -184,9 +184,10 @@ REST_FRAMEWORK = {
 # A table in PostgreSQL (no Redis in the beta), created by migrate (users/migrations/0005).
 CACHES = {
     'default': {
-        'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
+        # Django's DatabaseCache, except that a full table never throws away live counts
+        'BACKEND': 'core.cache.CountersCache',
         'LOCATION': 'django_cache',
-        # The default of 300 would let an attack from many addresses push the counts out
+        # Past this many rows, each new count first clears the ones that ran out
         'OPTIONS': {'MAX_ENTRIES': 50_000},
     }
 }

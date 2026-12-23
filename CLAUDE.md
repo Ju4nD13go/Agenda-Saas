@@ -108,7 +108,7 @@ npm run lint && npm run test && npm run build
 - Hasta Turnstile (semana 6), la reserva pública solo tiene el límite de 10 por hora por IP: no hay tope por negocio ni por teléfono.
 - **Bloquea abrir la app a negocios o clientes reales:** la reserva no guarda la autorización de Habeas Data (regla 8), no hay aviso de privacidad, ni forma de borrar los datos de un cliente, ni plazo para conservarlos (semana 6).
 - Un correo sin confirmar sirve para recuperar la cuenta (un error como `gmial.com` deja la cuenta en manos de quien controle ese dominio), y el dueño no puede corregir su correo. El correo se confirma con solo abrir el enlace (semana 4, primero).
-- Al llenarse, la caché de PostgreSQL borra contadores vigentes en orden alfabético: con muchas IP se pueden reiniciar los límites del login y de las invitaciones (semana 4, primero).
+- Bajo una inundación desde miles de IP, la tabla de contadores (`django_cache`) crece en vez de borrar contadores vigentes, y como Django cuenta sus filas en cada escritura, la base se pone lenta hasta que vencen (máximo un día). El log avisa; el freno real es el proxy o WAF por IP (#30). El contador tampoco es atómico: muchas contraseñas equivocadas al mismo tiempo cuentan menos (#30).
 - Producción (#30): faltan HTTPS forzado, HSTS, cookies `Secure` del admin y límite de intentos en su login, y que el backend no arranque sin `RESEND_API_KEY` (si no, los enlaces de contraseña saldrían en los logs).
 - El frontend no tiene pruebas y tiene 5 páginas vacías.
 - No hay pantalla para crear el negocio: una cuenta nueva ve "Tu cuenta todavía no está en un negocio" hasta que exista el onboarding.

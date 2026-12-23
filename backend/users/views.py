@@ -1,5 +1,7 @@
+from django.contrib.auth.hashers import check_password
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from rest_framework import serializers, status
@@ -16,11 +18,12 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from core.parsers import JSONParser
 from core.tenancy import membership_of
 from core.throttles import PerEmailThrottle, PerIPThrottle, PerUserThrottle
+from notifications.services import send_email_changed_notice
 
 from . import tokens
 from .emails import queue_password_reset, queue_verification
 from .models import User
-from .serializers import RegisterSerializer
+from .serializers import ChangeEmailSerializer, RegisterSerializer
 from .session import set_refresh_cookie
 
 
@@ -213,3 +216,67 @@ def confirm_email_resend(request):
         return Response({'message': ALREADY_CONFIRMED})
     queue_verification(request.user)
     return Response({'message': f'Te enviamos un enlace nuevo a {request.user.email}.'})
+
+
+# --- Correcting a mistyped email -----------------------------------------------------------
+
+ALREADY_CONFIRMED_CHANGE = (
+    'Tu correo ya está confirmado. Si necesitas cambiarlo, escríbenos por WhatsApp.'
+)
+WRONG_PASSWORD = 'Esa no es tu contraseña. Revísala e inténtalo de nuevo.'
+SAME_EMAIL = 'Ese ya es tu correo. Si no te llega, toca «Enviarme el correo otra vez».'
+EMAIL_OF_ANOTHER = 'Ese correo ya es de otra cuenta. Revisa cómo lo escribiste.'
+
+
+class ChangeEmailThrottle(PerUserThrottle):
+    scope = 'email_change'  # each try checks the password and may send an email
+
+
+def email_in_use(email):
+    return User.objects.filter(email__iexact=email).exists()
+
+
+@never_cache
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+# RegisterThrottle: each change emails a new address, like a sign-up, so they share the limit
+# per visitor. New accounts can't send our emails to strangers, or ask which emails have an
+# account, any faster than signing up.
+@throttle_classes([ChangeEmailThrottle, ConfirmEmailResendDailyThrottle, RegisterThrottle])
+@parser_classes([JSONParser])
+def change_email(request):
+    """Fixes a mistyped email (gmial.com) while it is unconfirmed. A confirmed email is the
+    way back into the account, so moving it needs a person to check first (docs/soporte.md).
+    The password is asked again: an open session on someone else's computer is not enough."""
+    user = request.user
+    if user.email_verified_at is not None:
+        return Response({'error': ALREADY_CONFIRMED_CHANGE}, status=status.HTTP_400_BAD_REQUEST)
+    serializer = ChangeEmailSerializer(data=request.data if isinstance(request.data, dict) else {})
+    if not serializer.is_valid():
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    # Not user.check_password: when Django upgrades a password hash it saves a new one, and a
+    # new hash ends every session, this one too
+    if not check_password(serializer.validated_data['password'], user.password):
+        return Response({'password': [WRONG_PASSWORD]}, status=status.HTTP_400_BAD_REQUEST)
+
+    email = serializer.validated_data['email']
+    if email == user.email.lower():  # capital letters alone are the same inbox
+        return Response({'email': [SAME_EMAIL]}, status=status.HTTP_400_BAD_REQUEST)
+    if email_in_use(email):
+        return Response({'email': [EMAIL_OF_ANOTHER]}, status=status.HTTP_400_BAD_REQUEST)
+    try:
+        with transaction.atomic():
+            # Only if still unconfirmed: the old link may have been confirmed a moment ago,
+            # and the new address must not inherit that. The old link dies (it carries the
+            # old email).
+            moved = User.objects.filter(pk=user.pk, email_verified_at=None).update(email=email)
+    except IntegrityError:  # another account took it a moment ago
+        return Response({'email': [EMAIL_OF_ANOTHER]}, status=status.HTTP_400_BAD_REQUEST)
+    if not moved:
+        return Response({'error': ALREADY_CONFIRMED_CHANGE}, status=status.HTTP_400_BAD_REQUEST)
+    # Sent now, not queued: the task table would keep the old address
+    send_email_changed_notice(user.email, user.first_name)
+    queue_verification(user)
+    return Response(
+        {'email': email, 'message': f'Listo. Te enviamos un enlace a {email} para confirmarlo.'}
+    )

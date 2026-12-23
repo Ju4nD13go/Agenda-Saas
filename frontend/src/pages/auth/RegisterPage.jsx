@@ -7,6 +7,7 @@ import toast from 'react-hot-toast'
 import api from '../../services/api'
 import { logIn } from '../../services/session'
 import PasswordInput from '../../components/PasswordInput'
+import EmailSuggestion from '../../components/EmailSuggestion'
 import PasswordRules from '../../components/PasswordRules'
 import { meetsPasswordRules } from '../../lib/passwordRules'
 import { Button } from '../../components/ui/button'
@@ -29,10 +30,11 @@ export default function RegisterPage() {
   const navigate = useNavigate()
   const [loading, setLoading] = useState(false)
 
-  const { register, handleSubmit, setError, control, formState: { errors } } = useForm({
+  const { register, handleSubmit, setError, setValue, control, formState: { errors, touchedFields } } = useForm({
     resolver: zodResolver(schema)
   })
   const password = useWatch({ control, name: 'password', defaultValue: '' })
+  const email = useWatch({ control, name: 'email', defaultValue: '' })
 
   const onSubmit = async (data) => {
     setLoading(true)
@@ -102,6 +104,11 @@ export default function RegisterPage() {
                 placeholder="nombre@gmail.com"
                 autoComplete="email"
                 {...register('email')}
+              />
+              {/* A typo here means the confirmation email never arrives */}
+              <EmailSuggestion
+                email={touchedFields.email ? email : ''}
+                onUse={(suggestion) => setValue('email', suggestion, { shouldValidate: true })}
               />
               {errors.email && <p className="text-sm text-red-600">{errors.email.message}</p>}
             </div>

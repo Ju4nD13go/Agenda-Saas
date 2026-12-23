@@ -6,6 +6,8 @@ import toast from 'react-hot-toast'
 import api from '../../services/api'
 import { logOut } from '../../services/session'
 import { useMe } from '../../hooks/useMe'
+import { suggestEmail } from '../../lib/emailSuggestion'
+import ChangeEmailForm from '../ChangeEmailForm'
 import { Button } from '../ui/button'
 import { Separator } from '../ui/separator'
 
@@ -108,7 +110,8 @@ export default function DashboardLayout() {
 
         {/* Page content */}
         <main className="flex-1 overflow-auto p-6">
-          {me?.email_verified === false && <EmailReminder email={me.email} />}
+          {/* key: a corrected email starts the reminder over ("Enviarme…" usable again) */}
+          {me?.email_verified === false && <EmailReminder key={me.email} email={me.email} />}
           <AccountState me={me} isError={isError} retry={refetch} />
         </main>
       </div>
@@ -140,12 +143,15 @@ function AccountState({ me, isError, retry }) {
   return <Outlet />
 }
 
-// Until the email is confirmed: a friendly reminder, nothing is blocked
+// Until the email is confirmed: a friendly reminder, nothing is blocked. A mistyped email
+// never gets the link, so this is where the person notices and fixes it.
 function EmailReminder({ email }) {
+  const [fixing, setFixing] = useState(false)
+  const suggestion = suggestEmail(email)
   const resend = useMutation({
     mutationFn: () => api.post('/users/me/confirm-email/resend/'),
     onSuccess: () =>
-      toast.success('Listo, te lo enviamos otra vez. Si no lo ves, mira en la carpeta de spam.'),
+      toast.success(`Te enviamos el correo a ${email}. Si no lo ves, mira en la carpeta de spam.`),
     onError: (error) =>
       toast.error(
         !error.response
@@ -162,22 +168,52 @@ function EmailReminder({ email }) {
       className="mb-6 max-w-2xl space-y-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-900"
     >
       <p>
-        <strong>Confirma tu correo</strong> para recibir los avisos de tus citas y poder recuperar
-        tu contraseña si la olvidas. Te escribimos a{' '}
-        <span className="break-words font-medium">{email}</span>.
+        <strong>Confirma tu correo</strong> para recibir los avisos de tus citas y recuperar tu
+        contraseña. Te escribimos a <strong className="break-words">{email}</strong>.
       </p>
-      <Button
-        variant="outline"
-        className="min-h-11 bg-white"
-        onClick={() => resend.mutate()}
-        disabled={resend.isPending || resend.isSuccess}
-      >
-        {resend.isPending
-          ? 'Enviando…'
-          : resend.isSuccess
-            ? 'Enviado, revisa tu correo'
-            : 'Enviarme el correo otra vez'}
-      </Button>
+      {fixing ? (
+        <ChangeEmailForm
+          initialEmail={suggestion ?? email}
+          onDone={(data) => {
+            setFixing(false)
+            toast.success(data.message)
+          }}
+          onCancel={() => setFixing(false)}
+        />
+      ) : (
+        <>
+          {/* A likely typo: fixing it comes first, sending again would go to the wrong inbox */}
+          {suggestion && (
+            <p>
+              ¿Quisiste decir <strong className="break-words">{suggestion}</strong>?
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {suggestion && (
+              <Button className="min-h-11" onClick={() => setFixing(true)}>
+                Sí, corregirlo
+              </Button>
+            )}
+            <Button
+              variant={suggestion ? 'ghost' : 'outline'}
+              className={suggestion ? 'min-h-11' : 'min-h-11 bg-white'}
+              onClick={() => resend.mutate()}
+              disabled={resend.isPending || resend.isSuccess}
+            >
+              {resend.isPending
+                ? 'Enviando…'
+                : resend.isSuccess
+                  ? 'Enviado, revisa tu correo'
+                  : 'Enviarme el correo otra vez'}
+            </Button>
+            {!suggestion && (
+              <Button variant="outline" className="min-h-11 bg-white" onClick={() => setFixing(true)}>
+                Corregir mi correo
+              </Button>
+            )}
+          </div>
+        </>
+      )}
     </section>
   )
 }

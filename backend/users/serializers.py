@@ -11,18 +11,25 @@ EMAIL_TAKEN = 'Ya hay una cuenta con este correo. Inicia sesión.'
 
 
 EMAIL_NEEDED = 'Escribe tu correo.'
+EMAIL_ERRORS = {
+    'invalid': 'Escribe un correo completo, como nombre@gmail.com.',
+    'blank': EMAIL_NEEDED,
+    'null': EMAIL_NEEDED,
+    'required': EMAIL_NEEDED,
+}
+PASSWORD_NEEDED = 'Escribe tu contraseña.'
+
+
+def plain_email(value):
+    """Lowercase, and only plain letters: lookalikes (ı, ſ) would let one address pass for
+    another."""
+    if not value.isascii():
+        raise serializers.ValidationError('Escribe el correo sin tildes ni letras especiales.')
+    return value.lower()
 
 
 class RegisterSerializer(serializers.ModelSerializer):
-    email = serializers.EmailField(
-        max_length=254,
-        error_messages={
-            'invalid': 'Escribe un correo completo, como nombre@gmail.com.',
-            'blank': EMAIL_NEEDED,
-            'null': EMAIL_NEEDED,
-            'required': EMAIL_NEEDED,
-        },
-    )
+    email = serializers.EmailField(max_length=254, error_messages=EMAIL_ERRORS)
     password = serializers.CharField(write_only=True)
 
     class Meta:
@@ -30,12 +37,10 @@ class RegisterSerializer(serializers.ModelSerializer):
         fields = ('email', 'password', 'first_name', 'last_name', 'phone')
 
     def validate_email(self, value):
-        if not value.isascii():
-            # Lookalike letters would let one address pass for another
-            raise serializers.ValidationError('Escribe el correo sin tildes ni letras especiales.')
+        value = plain_email(value)
         if User.objects.filter(email__iexact=value).exists():
             raise serializers.ValidationError(EMAIL_TAKEN)
-        return value.lower()
+        return value
 
     def validate(self, attrs):
         # The unsaved user lets Django reject passwords that look like the name or email.
@@ -63,3 +68,18 @@ class RegisterSerializer(serializers.ModelSerializer):
         except IntegrityError as error:
             # Two sign-ups with the same email at the same time
             raise serializers.ValidationError({'email': [EMAIL_TAKEN]}) from error
+
+
+class ChangeEmailSerializer(serializers.Serializer):
+    email = serializers.EmailField(max_length=254, error_messages=EMAIL_ERRORS)
+    password = serializers.CharField(
+        trim_whitespace=False,
+        error_messages={
+            'blank': PASSWORD_NEEDED,
+            'null': PASSWORD_NEEDED,
+            'required': PASSWORD_NEEDED,
+        },
+    )
+
+    def validate_email(self, value):
+        return plain_email(value)

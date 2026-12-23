@@ -1,5 +1,6 @@
 """Someone who forgets their password gets it back by email, without anyone learning which
-emails have an account."""
+emails have an account. Only a confirmed email can do it: an unconfirmed one may belong to
+someone else (a typo like gmial.com), so it gets a way to ask for help instead."""
 
 import datetime as dt
 import re
@@ -16,14 +17,24 @@ OLD = '-'.join(['tijeras', 'y', 'peine', '42'])
 NEW = '-'.join(['navaja', 'y', 'espuma', '77'])
 FORGOT, RESET = '/api/auth/password/forgot/', '/api/auth/password/reset/'
 LINK = re.compile(r'/recuperar-clave/nueva#(?P<uid>[\w-]+)/(?P<token>[\w-]+)')
-SAME_ANSWER = (
-    'Si hay una cuenta con ese correo, te enviamos un enlace para crear una contraseña nueva.'
-)
+SAME_ANSWER = 'Si hay una cuenta con ese correo, te enviamos un correo con los pasos para entrar.'
+SUPPORT = '573001234567'
 
 
 @pytest.fixture
 def laura():
-    user = UserFactory(email='laura@example.com', first_name='Laura', email_verified_at=None)
+    """Her email is confirmed."""
+    user = UserFactory(email='laura@example.com', first_name='Laura')
+    user.set_password(OLD)
+    user.save()
+    return user
+
+
+@pytest.fixture
+def nora(settings):
+    """She never confirmed her email."""
+    settings.SUPPORT_WHATSAPP = SUPPORT
+    user = UserFactory(email='nora@example.com', first_name='Nora', email_verified_at=None)
     user.set_password(OLD)
     user.save()
     return user
@@ -54,14 +65,15 @@ def log_in(email, password):
 # --- Asking for the link ------------------------------------------------------------------
 
 
-def test_the_answer_is_the_same_whether_the_account_exists_or_not(laura, mailoutbox):
+def test_the_answer_is_the_same_whether_the_account_exists_or_not(laura, nora, mailoutbox):
     inactive = UserFactory(email='inactiva@example.com', is_active=False)
 
-    answers = [forgot(email) for email in (laura.email, 'nadie@example.com', inactive.email)]
+    emails = (laura.email, nora.email, 'nadie@example.com', inactive.email)
+    answers = [forgot(email) for email in emails]
 
     assert {a.status_code for a in answers} == {200}
     assert {a.data['message'] for a in answers} == {SAME_ANSWER}
-    assert [m.to for m in mailoutbox] == [['laura@example.com']]
+    assert [m.to for m in mailoutbox] == [['laura@example.com'], ['nora@example.com']]
 
 
 def test_the_email_brings_a_link_to_create_a_new_password(laura, mailoutbox):
@@ -185,11 +197,79 @@ def test_a_password_like_the_name_is_refused(laura, mailoutbox):
     assert reset(*link_in(mailoutbox[0]), password='laura@example').status_code == 400
 
 
-def test_the_link_proves_the_email_is_real(laura, mailoutbox):
-    forgot(laura.email)
-    reset(*link_in(mailoutbox[0]))
-    laura.refresh_from_db()
-    assert laura.email_verified_at is not None
+# --- An email that was never confirmed ---------------------------------------------------
+
+
+def test_an_unconfirmed_email_gets_help_instead_of_a_link(nora, mailoutbox):
+    forgot(nora.email)
+
+    message = mailoutbox[0]
+    assert message.to == ['nora@example.com']
+    assert '/recuperar-clave/' not in message.body
+    assert '/recuperar-clave/' not in message.alternatives[0][0]
+    assert f'https://wa.me/{SUPPORT}?text=' in message.body
+    assert f'https://wa.me/{SUPPORT}?text=' in message.alternatives[0][0]
+    assert 'no está confirmado' in message.body
+
+
+def test_the_help_message_says_which_account_it_is(nora, mailoutbox):
+    """Juan gets a WhatsApp that already names the account, so he knows whose it is."""
+    from urllib.parse import parse_qs, urlparse
+
+    forgot(nora.email)
+
+    link = re.search(r'https://wa\.me/\S+', mailoutbox[0].body).group(0)
+    assert 'nora@example.com' in parse_qs(urlparse(link).query)['text'][0]
+
+
+def test_without_a_support_number_the_help_email_still_goes_out(nora, mailoutbox, settings):
+    settings.SUPPORT_WHATSAPP = ''
+    forgot(nora.email)
+
+    body = mailoutbox[0].body
+    assert 'equipo de Agenda' in body
+    assert 'wa.me' not in body
+    assert '/recuperar-clave/' not in body
+
+
+def test_an_old_link_cannot_open_an_unconfirmed_account(nora):
+    """Links sent before this rule existed stop working too."""
+    from users import tokens
+
+    uid, token = tokens.password_reset_link(nora).split('#')[1].split('/')
+
+    response = reset(uid, token)
+
+    assert response.status_code == 400
+    assert response.data['error'] == 'Este enlace ya no sirve. Pide uno nuevo.'
+    assert log_in(nora.email, OLD).status_code == 200
+    nora.refresh_from_db()
+    assert nora.email_verified_at is None
+
+
+def test_a_lost_help_email_marks_the_task_as_failed(nora, monkeypatch):
+    from notifications.tasks import EmailNotSent, send_password_reset_email
+
+    def resend_is_down(self, *args, **kwargs):
+        raise ConnectionError('smtp down')
+
+    monkeypatch.setattr('django.core.mail.EmailMultiAlternatives.send', resend_is_down)
+
+    with pytest.raises(EmailNotSent):
+        send_password_reset_email.call(nora.pk)
+
+
+def test_the_email_is_chosen_when_it_goes_out(nora, mailoutbox):
+    """Confirming between asking and sending gets the real link."""
+    from django.utils import timezone
+
+    from notifications.tasks import send_password_reset_email
+
+    nora.email_verified_at = timezone.now()
+    nora.save()
+    send_password_reset_email.call(nora.pk)
+
+    assert '/recuperar-clave/' in mailoutbox[0].body
 
 
 def test_a_deactivated_account_cannot_use_an_old_link(laura, mailoutbox):
@@ -262,6 +342,16 @@ def test_signing_up_has_a_limit_per_visitor(monkeypatch):
         for n in range(3)
     ]
     assert codes == [201, 201, 429]
+
+
+def test_deploy_check_wants_a_support_whatsapp(settings):
+    from notifications.checks import support_whatsapp_is_set
+
+    for number in ('', '3001234567', '57300123456789012'):
+        settings.SUPPORT_WHATSAPP = number
+        assert [e.id for e in support_whatsapp_is_set(None)] == ['notifications.E003'], number
+    settings.SUPPORT_WHATSAPP = SUPPORT
+    assert support_whatsapp_is_set(None) == []
 
 
 def test_deploy_check_wants_https_links(settings):

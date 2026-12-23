@@ -162,7 +162,8 @@ function EmailReminder({ email }) {
       className="mb-6 max-w-2xl space-y-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-900"
     >
       <p>
-        <strong>Confirma tu correo</strong> para recibir los avisos de tus citas. Te escribimos a{' '}
+        <strong>Confirma tu correo</strong> para recibir los avisos de tus citas y poder recuperar
+        tu contraseña si la olvidas. Te escribimos a{' '}
         <span className="break-words font-medium">{email}</span>.
       </p>
       <Button

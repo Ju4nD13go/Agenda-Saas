@@ -107,11 +107,12 @@ npm run lint && npm run test && npm run build
 - En producción, `NUM_PROXIES` debe ser el número real de proxies delante del backend y el backend solo debe aceptar tráfico que pase por ellos. Si no, los límites por IP cuentan a todos como una sola persona o se pueden esquivar (issue #30).
 - Hasta Turnstile (semana 6), la reserva pública solo tiene el límite de 10 por hora por IP: no hay tope por negocio ni por teléfono.
 - **Bloquea abrir la app a negocios o clientes reales:** la reserva no guarda la autorización de Habeas Data (regla 8), no hay aviso de privacidad, ni forma de borrar los datos de un cliente, ni plazo para conservarlos (semana 6).
-- Un correo sin confirmar sirve para recuperar la cuenta (un error como `gmial.com` deja la cuenta en manos de quien controle ese dominio), y el dueño no puede corregir su correo. El correo se confirma con solo abrir el enlace (semana 4, primero).
+- El dueño no puede corregir un correo mal escrito mientras no lo confirme (semana 4, siguiente PR).
+- Quien olvida la contraseña sin haber confirmado su correo solo puede recuperarla escribiendo al WhatsApp de soporte (`SUPPORT_WHATSAPP`). Antes de cambiarla desde el admin, Juan debe comprobar que es el dueño real, por ejemplo llamando al teléfono del negocio: quien controle un correo mal escrito también recibe ese botón.
 - Bajo una inundación desde miles de IP, la tabla de contadores (`django_cache`) crece en vez de borrar contadores vigentes, y como Django cuenta sus filas en cada escritura, la base se pone lenta hasta que vencen (máximo un día). El log avisa; el freno real es el proxy o WAF por IP (#30). El contador tampoco es atómico: muchas contraseñas equivocadas al mismo tiempo cuentan menos (#30).
 - Producción (#30): faltan HTTPS forzado, HSTS, cookies `Secure` del admin y límite de intentos en su login, y que el backend no arranque sin `RESEND_API_KEY` (si no, los enlaces de contraseña saldrían en los logs).
 - El frontend no tiene pruebas y tiene 5 páginas vacías.
 - No hay pantalla para crear el negocio: una cuenta nueva ve "Tu cuenta todavía no está en un negocio" hasta que exista el onboarding.
 - El acceso sale de `Membership`, pero los correos aún van a `Business.owner` (en el admin ya no se puede cambiar el dueño).
 - Un profesional desactivado en un negocio no puede ser profesional en otro (`Professional.user` es único); sí puede abrir su propio negocio.
-- Confirmar el correo no bloquea el panel (decisión de la beta), pero los correos de citas, que llevan datos de clientes, no salen hasta que el dueño lo confirme. Un dueño creado desde el admin debe pulsar "Enviarme el correo otra vez".
+- Confirmar el correo no bloquea el panel (decisión de la beta). Sin confirmarlo, no salen los correos de citas (llevan datos de clientes), no se puede invitar por correo y la contraseña olvidada no se recupera por correo. Un dueño creado desde el admin debe pulsar "Enviarme el correo otra vez".

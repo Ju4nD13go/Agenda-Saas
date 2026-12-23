@@ -2,7 +2,18 @@
 
 ## Semana 4: configuración guiada (en curso)
 
+### Para los negocios
+
+- Para confirmar tu correo, el enlace te pide entrar a tu cuenta y tocar «Sí, confirmar mi correo». Si no habías entrado, después de entrar vuelves solo a esa pantalla.
+- Si abres el enlace de confirmación con otra cuenta abierta, la pantalla te lo dice y te deja entrar con la cuenta correcta.
+- Si olvidas tu contraseña y tu correo todavía no está confirmado, no llega un enlace para crear otra: llega un correo con un botón para escribirnos por WhatsApp, y te ayudamos a entrar.
+- Invitar a alguien por correo requiere que tengas tu propio correo confirmado. Mientras tanto, la página "Tu equipo" no pide correo e invitas por WhatsApp como siempre.
+
 ### Seguridad
+
+- Un correo sin confirmar ya no sirve para quedarse con una cuenta. Antes, si alguien se registraba con un correo mal escrito (como `gmial.com`), quien controlara ese correo podía crear una contraseña nueva y entrar al panel con los datos de los clientes. Ahora, mientras el correo no esté confirmado, solo la contraseña abre la cuenta, y confirmar el correo exige estar dentro de la cuenta. Lo encontró la auditoría del release de la semana 3.
+- Abrir el enlace de confirmación ya no confirma el correo por sí solo, así que los programas que revisan los enlaces de los correos no lo confirman por error.
+- Nueva variable `SUPPORT_WHATSAPP`: el número de soporte, con el indicativo del país. En producción es obligatoria (`manage.py check --deploy` la revisa).
 
 - Llenar la caché de los límites de intentos (por ejemplo, abriendo la página pública desde miles de direcciones) ya no borra los contadores de nadie: cuando la tabla se llena, solo se borran los que ya vencieron. Si alguien la inunda, el log del servidor lo avisa. Lo encontró la auditoría del release de la semana 3.
 

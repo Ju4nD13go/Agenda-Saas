@@ -10,7 +10,12 @@ from appointments.models import Appointment
 from users import tokens
 from users.models import User
 
-from .services import send_confirmation, send_email_verification, send_password_reset
+from .services import (
+    send_confirmation,
+    send_email_verification,
+    send_password_help,
+    send_password_reset,
+)
 
 
 @task
@@ -39,7 +44,15 @@ class EmailNotSent(Exception):
 @task
 def send_password_reset_email(user_id):
     user = User.objects.filter(pk=user_id, is_active=True).first()
-    if user is not None and not send_password_reset(user, tokens.password_reset_link(user)):
+    if user is None:
+        return
+    # Decided when it goes out. An unconfirmed email may belong to someone else, so it never
+    # gets a link that opens the account: only a way to ask a person for help.
+    if user.email_verified_at is None:
+        sent = send_password_help(user)
+    else:
+        sent = send_password_reset(user, tokens.password_reset_link(user))
+    if not sent:
         raise EmailNotSent(f'Password reset email for user {user_id} was not sent')
 
 

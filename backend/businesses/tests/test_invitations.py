@@ -792,3 +792,61 @@ def test_an_accepted_email_invitation_also_forgets_the_name_and_email(shop):
     token, _ = invite(shop)
     accept_new(token)
     assert Invitation.objects.values_list('name', 'email').get() == ('', '')
+
+
+# --- An owner whose own email isn't confirmed yet ------------------------------------------
+
+CONFIRM_YOURS_FIRST = (
+    'Para invitar por correo, primero confirma el tuyo. Mientras tanto, deja el correo en '
+    'blanco y mándale el enlace por WhatsApp.'
+)
+
+
+@pytest.fixture
+def new_shop():
+    business = BusinessFactory(owner=UserFactory(email_verified_at=None))
+    business.owner_client = client_for(business.owner)
+    return business
+
+
+def test_inviting_by_email_needs_the_owner_email_confirmed(
+    new_shop, mailoutbox, django_capture_on_commit_callbacks
+):
+    """Otherwise anyone could sign up and send emails from our domain to any address."""
+    with django_capture_on_commit_callbacks(execute=True):
+        response = new_shop.owner_client.post(
+            '/api/businesses/me/invitations/',
+            {'name': 'Pedro', 'email': 'pedro@example.com'},
+            format='json',
+        )
+
+    assert response.status_code == 400
+    assert response.data == {'email': [CONFIRM_YOURS_FIRST]}
+    assert not Invitation.objects.exists()
+    assert mailoutbox == []
+
+
+def test_an_owner_without_a_confirmed_email_can_still_invite_by_whatsapp(new_shop, mailoutbox):
+    token, _ = invite_open(new_shop)
+    assert join_open(token).status_code == 201
+
+
+def test_resending_an_email_invitation_also_needs_it(
+    shop, mailoutbox, django_capture_on_commit_callbacks
+):
+    _, data = invite(shop)
+    shop.owner.email_verified_at = None
+    shop.owner.save()
+
+    with django_capture_on_commit_callbacks(execute=True):
+        response = shop.owner_client.post(f'/api/businesses/me/invitations/{data["id"]}/resend/')
+
+    assert response.status_code == 400
+    assert 'primero confirma el tuyo' in response.data['error']
+    assert mailoutbox == []
+
+
+def test_resending_a_whatsapp_invitation_does_not_need_it(new_shop):
+    _, data = invite_open(new_shop)
+    response = new_shop.owner_client.post(f'/api/businesses/me/invitations/{data["id"]}/resend/')
+    assert response.status_code == 200

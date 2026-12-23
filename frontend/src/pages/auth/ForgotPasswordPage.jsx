@@ -72,8 +72,7 @@ export default function ForgotPasswordPage() {
               </h1>
               <CardDescription>
                 Te escribimos a <strong className="break-words">{sentTo}</strong>, si ese correo
-                tiene una cuenta. Abre el correo y toca el botón para crear tu contraseña nueva.
-                Sirve durante 1 hora.
+                tiene una cuenta. Abre el correo y sigue los pasos para volver a entrar.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">

@@ -67,9 +67,8 @@ def me(request):
 # --- Forgotten password ------------------------------------------------------------------
 
 LINK_EXPIRED = 'Este enlace ya no sirve. Pide uno nuevo.'
-LINK_SENT = (
-    'Si hay una cuenta con ese correo, te enviamos un enlace para crear una contraseña nueva.'
-)
+# A confirmed email gets a new-password link; an unconfirmed one, a way to ask for help
+LINK_SENT = 'Si hay una cuenta con ese correo, te enviamos un correo con los pasos para entrar.'
 
 
 class EmailField(serializers.Serializer):
@@ -145,9 +144,7 @@ def password_reset(request):
 
     # A new password hash ends every other session (CHECK_REVOKE_TOKEN) and the link itself
     user.set_password(password)
-    # Opening a link we emailed proves the address is theirs
-    user.email_verified_at = user.email_verified_at or timezone.now()
-    user.save(update_fields=['password', 'email_verified_at'])
+    user.save(update_fields=['password'])
 
     refresh = RefreshToken.for_user(user)
     response = Response({'access': str(refresh.access_token)})
@@ -158,6 +155,9 @@ def password_reset(request):
 # --- Confirming the email ----------------------------------------------------------------
 
 ALREADY_CONFIRMED = 'Tu correo ya estaba confirmado.'
+OTHER_ACCOUNT = (
+    'Este enlace es de otra cuenta. Cierra sesión y entra con la cuenta que quieres confirmar.'
+)
 
 
 class ConfirmEmailThrottle(PerIPThrottle):
@@ -176,15 +176,23 @@ class ConfirmEmailResendDailyThrottle(PerUserThrottle):
 
 @never_cache
 @api_view(['POST'])
-@permission_classes([AllowAny])  # the link may be opened on a phone with no session
+@permission_classes([IsAuthenticated])
 @throttle_classes([ConfirmEmailThrottle])
 @parser_classes([JSONParser])
 def confirm_email(request):
+    """Needs the account's own session, and the page asks for a tap. Having the inbox is not
+    enough: whoever controls a mistyped address (gmial.com) could confirm it and then take the
+    account with a new password. A link scanner confirms nothing either."""
     data = request.data if isinstance(request.data, dict) else {}
     user = tokens.user_from_verification_link(data.get('token', ''))
     if user is None:
         return Response(
             {'error': 'Este enlace ya no sirve. Pide uno nuevo desde tu cuenta.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    if user.pk != request.user.pk:
+        return Response(
+            {'error': OTHER_ACCOUNT, 'code': 'other_account'},
             status=status.HTTP_400_BAD_REQUEST,
         )
     updated = User.objects.filter(pk=user.pk, email_verified_at=None).update(

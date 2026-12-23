@@ -254,6 +254,16 @@ class InvitationSendThrottle(SimpleRateThrottle):
         return self.cache_format % {'scope': self.scope, 'ident': request.user.pk}
 
 
+CONFIRM_YOURS_FIRST = (
+    'Para invitar por correo, primero confirma el tuyo. Mientras tanto, deja el correo en '
+    'blanco y mándale el enlace por WhatsApp.'
+)
+RESEND_CONFIRM_YOURS_FIRST = (
+    'Para enviar invitaciones por correo, primero confirma el tuyo. Mientras tanto, cancela '
+    'esta invitación y crea otra sin correo para mandarla por WhatsApp.'
+)
+
+
 @api_view(['GET', 'POST'])
 @permission_classes([IsAuthenticated])
 @throttle_classes([InvitationSendThrottle])
@@ -277,6 +287,9 @@ def invitations(request):
             {'email': ['Escribe el correo sin tildes ni letras especiales.']},
             status=status.HTTP_400_BAD_REQUEST,
         )
+    if email and request.user.email_verified_at is None:
+        # Otherwise anyone could sign up and send emails from our domain to any address
+        return Response({'email': [CONFIRM_YOURS_FIRST]}, status=status.HTTP_400_BAD_REQUEST)
     if email and business.professionals.filter(user__email__iexact=email, is_active=True).exists():
         return Response(
             {'error': 'Esta persona ya está en tu equipo.'}, status=status.HTTP_400_BAD_REQUEST
@@ -309,6 +322,11 @@ def invitation_detail(request, pk):
 @throttle_classes([InvitationSendThrottle])
 @business_view()
 def invitation_resend(request, pk):
+    if (
+        request.user.email_verified_at is None
+        and request.business.invitations.filter(pk=pk).exclude(email='').exists()
+    ):
+        return Response({'error': RESEND_CONFIRM_YOURS_FIRST}, status=status.HTTP_400_BAD_REQUEST)
     invitation, link = invites.resend(request.business, pk)
     if invitation is None:
         return Response({'error': ANSWERED}, status=status.HTTP_404_NOT_FOUND)

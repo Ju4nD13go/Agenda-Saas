@@ -1,12 +1,18 @@
 """Rate limits count per visitor in a cache every server process shares."""
 
+import datetime as dt
+
 import pytest
+from django.core.cache import cache
 from django.db import connection
 from django.test import RequestFactory
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from core import settings as project_settings
-from users.session import LoginThrottle
+from core.cache import CountersCache
+from core.factories import BusinessFactory
+from users.session import LoginEmailThrottle, LoginThrottle
 
 WRONG = '-'.join(['clave', 'que', 'no', 'es', '1'])
 
@@ -55,10 +61,11 @@ def test_ipv6_neighbours_share_the_login_limit(monkeypatch):
 
 def test_the_app_keeps_limits_in_the_database():
     """One count for every server process, and a deploy doesn't reset it (no Redis in the beta)."""
-    cache = project_settings.CACHES['default']
-    assert cache['BACKEND'] == 'django.core.cache.backends.db.DatabaseCache'
-    # The default (300) would let an attack from many addresses push old counts out
-    assert cache['OPTIONS']['MAX_ENTRIES'] >= 50_000
+    config = project_settings.CACHES['default']
+    # A DatabaseCache that never throws away live counts (core/cache.py)
+    assert config['BACKEND'] == 'core.cache.CountersCache'
+    # Past this many rows, each new count first clears the ones that ran out
+    assert config['OPTIONS']['MAX_ENTRIES'] >= 50_000
 
 
 @pytest.mark.django_db
@@ -81,3 +88,84 @@ def test_limits_work_with_the_database_cache(settings, monkeypatch):
         keys = [row[0] for row in cursor.fetchall()]
     assert keys
     assert not any('laura' in key for key in keys)
+
+
+def tiny_database_cache(settings, entries):
+    """The app's own cache, made small enough for a test to fill it."""
+    settings.CACHES = {
+        'default': {**project_settings.CACHES['default'], 'OPTIONS': {'MAX_ENTRIES': entries}}
+    }
+
+
+def cache_keys():
+    table = project_settings.CACHES['default']['LOCATION']
+    with connection.cursor() as cursor:
+        cursor.execute(f'SELECT cache_key FROM {table}')  # noqa: S608 (fixed name from settings)
+        return sorted(row[0] for row in cursor.fetchall())
+
+
+@pytest.mark.django_db
+def test_filling_the_cache_never_resets_a_limit(settings, monkeypatch):
+    """When Django's database cache is full it throws away the first third of the keys in
+    alphabetical order, whether they ran out or not. Someone with many addresses could open
+    the public page until it fills up and wipe the count of wrong passwords on another
+    person's email (release audit, week 3)."""
+    tiny_database_cache(settings, entries=5)
+    monkeypatch.setattr(LoginEmailThrottle, 'THROTTLE_RATES', {'login_email': '2/hour'})
+    business = BusinessFactory()
+
+    def log_in(ip):
+        return APIClient(REMOTE_ADDR=ip).post(
+            '/api/auth/token/', {'email': 'laura@example.com', 'password': WRONG}, format='json'
+        )
+
+    assert [log_in('10.0.0.1').status_code, log_in('10.0.0.2').status_code] == [401, 401]
+    for n in range(30):
+        APIClient(REMOTE_ADDR=f'10.1.0.{n}').get(f'/api/appointments/public/{business.slug}/')
+
+    assert log_in('10.0.0.3').status_code == 429
+
+
+@pytest.mark.django_db
+def test_a_full_cache_only_drops_counts_that_ran_out(settings):
+    tiny_database_cache(settings, entries=3)
+    for n in range(4):
+        cache.set(f'old{n}', [1], 60)
+    with connection.cursor() as cursor:
+        table = project_settings.CACHES['default']['LOCATION']
+        cursor.execute(
+            f'UPDATE {table} SET expires = %s',  # noqa: S608 (fixed name from settings)
+            [timezone.now() - dt.timedelta(1)],
+        )
+
+    for n in range(10):
+        cache.set(f'new{n}', [1], 60)
+
+    assert cache_keys() == sorted(f':1:new{n}' for n in range(10))
+
+
+@pytest.mark.django_db
+def test_a_flooded_cache_is_reported_in_the_logs(settings, caplog, monkeypatch):
+    """A table far past its usual size means someone is sending requests from many addresses.
+    The limits keep working, but the database slows down: whoever runs the app must know."""
+    tiny_database_cache(settings, entries=2)
+    monkeypatch.setattr(CountersCache, 'last_warning', float('-inf'))
+
+    for n in range(20):
+        cache.set(f'visitor{n}', [1], 60)
+
+    warnings = [r for r in caplog.records if r.name == 'core.cache']
+    assert len(warnings) == 1  # at most once a minute, not on every request
+    assert warnings[0].levelname == 'WARNING'
+    assert 'rate-limit' in warnings[0].getMessage()
+
+
+@pytest.mark.django_db
+def test_a_cache_of_normal_size_says_nothing(settings, caplog, monkeypatch):
+    tiny_database_cache(settings, entries=2)
+    monkeypatch.setattr(CountersCache, 'last_warning', float('-inf'))
+
+    for n in range(8):
+        cache.set(f'visitor{n}', [1], 60)
+
+    assert not [r for r in caplog.records if r.name == 'core.cache']

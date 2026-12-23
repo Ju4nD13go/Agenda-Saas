@@ -1,5 +1,11 @@
 # Cambios
 
+## Semana 4: configuración guiada (en curso)
+
+### Seguridad
+
+- Llenar la caché de los límites de intentos (por ejemplo, abriendo la página pública desde miles de direcciones) ya no borra los contadores de nadie: cuando la tabla se llena, solo se borran los que ya vencieron. Si alguien la inunda, el log del servidor lo avisa. Lo encontró la auditoría del release de la semana 3.
+
 ## Semana 3: cuentas y equipo (diciembre de 2026)
 
 Cada persona del equipo entra con su propia cuenta y ve solo lo suyo. Quien olvida la contraseña la recupera sola, y entrar tiene límite de intentos.

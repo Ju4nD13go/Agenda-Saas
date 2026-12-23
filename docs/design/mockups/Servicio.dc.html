@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Elegir servicio · celular</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F3A5F}a:hover{color:#0A4F49}
+.card{background:#FFFFFF;border:1px solid #E7E2D9;border-radius:16px}
+.lbl{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:#1B1A17}
+.inp{height:44px;box-sizing:border-box;border:1px solid #D9D2C6;border-radius:12px;padding:0 14px;font:400 15px Inter,sans-serif;color:#1B1A17;background:#FFFFFF;width:100%}
+
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #FAF8F4; font-family: Inter, sans-serif; color: #1B1A17">
+<header style="background: {{brand}}; color: #FFFFFF; padding: 22px 20px 20px; display: flex; align-items: center; gap: 14px">
+<div style="width: 52px; height: 52px; flex: none; border-radius: 16px; background: #FFFFFF; color: {{brand}}; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 18px; display: flex; align-items: center; justify-content: center">LE</div>
+<div style="display: flex; flex-direction: column; gap: 3px; min-width: 0"><span style="font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 19px">Barbería La Esquina</span><span style="font-size: 13px; opacity: 0.85">Centro, Pasto · Abierto hasta las 7 p. m.</span></div>
+</header>
+<main style="padding: 16px 20px 0; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: center; justify-content: space-between"><span style="font-size: 13px; font-weight: 600; color: #6B675F">Paso 1 de 3 · Elige el servicio</span><div style="display: flex; gap: 4px" aria-hidden="true"><span style="width: 22px; height: 4px; border-radius: 4px; background: {{brand}}"></span><span style="width: 22px; height: 4px; border-radius: 4px; background: #E2DCD1"></span><span style="width: 22px; height: 4px; border-radius: 4px; background: #E2DCD1"></span></div></div>
+<h1 style="margin: 0; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 22px; letter-spacing: -0.01em">¿Qué te vas a hacer?</h1>
+<div style="display: flex; flex-wrap: wrap; gap: 8px"><button type="button" aria-pressed="true" style="flex: none; height: 38px; padding: 0 14px; border: none; border-radius: 999px; background: {{brand}}; color: #FFFFFF; font: 600 14px Inter, sans-serif">Todos</button><button type="button" aria-pressed="false" style="flex: none; height: 38px; padding: 0 14px; border: 1px solid #D9D2C6; border-radius: 999px; background: #FFFFFF; color: #1B1A17; font: 500 14px Inter, sans-serif">Cortes</button><button type="button" aria-pressed="false" style="flex: none; height: 38px; padding: 0 14px; border: 1px solid #D9D2C6; border-radius: 999px; background: #FFFFFF; color: #1B1A17; font: 500 14px Inter, sans-serif">Barba</button><button type="button" aria-pressed="false" style="flex: none; height: 38px; padding: 0 14px; border: 1px solid #D9D2C6; border-radius: 999px; background: #FFFFFF; color: #1B1A17; font: 500 14px Inter, sans-serif">Color y cuidado</button></div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<button type="button" aria-pressed="false" style="border: 1px solid #E7E2D9; background: #FFFFFF; border-radius: 14px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; text-align: left; font-family: Inter, sans-serif; color: #1B1A17; width: 100%"><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600; font-size: 15px">Corte clásico</span><span style="font-size: 13px; color: #6B675F">30 min · $25.000</span></span><span style="width: 24px; height: 24px; box-sizing: border-box; border-radius: 50%; border: 2px solid #D9D2C6"></span></button>
+<button type="button" aria-pressed="true" style="border: 2px solid {{brand}}; background: color-mix(in srgb, {{brand}} 8%, #FFFFFF); border-radius: 14px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; text-align: left; font-family: Inter, sans-serif; color: #1B1A17; width: 100%"><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600; font-size: 15px">Corte + barba</span><span style="font-size: 13px; color: #6B675F">45 min · $35.000 · El más pedido</span></span><span style="width: 24px; height: 24px; border-radius: 50%; background: {{brand}}; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span></button>
+<button type="button" aria-pressed="false" style="border: 1px solid #E7E2D9; background: #FFFFFF; border-radius: 14px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; text-align: left; font-family: Inter, sans-serif; color: #1B1A17; width: 100%"><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600; font-size: 15px">Corte niño</span><span style="font-size: 13px; color: #6B675F">30 min · $20.000</span></span><span style="width: 24px; height: 24px; box-sizing: border-box; border-radius: 50%; border: 2px solid #D9D2C6"></span></button>
+<button type="button" aria-pressed="false" style="border: 1px solid #E7E2D9; background: #FFFFFF; border-radius: 14px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; text-align: left; font-family: Inter, sans-serif; color: #1B1A17; width: 100%"><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600; font-size: 15px">Perfilado de barba</span><span style="font-size: 13px; color: #6B675F">20 min · $15.000</span></span><span style="width: 24px; height: 24px; box-sizing: border-box; border-radius: 50%; border: 2px solid #D9D2C6"></span></button>
+<button type="button" aria-pressed="false" style="border: 1px solid #E7E2D9; background: #FFFFFF; border-radius: 14px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; text-align: left; font-family: Inter, sans-serif; color: #1B1A17; width: 100%"><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600; font-size: 15px">Barba con toalla caliente</span><span style="font-size: 13px; color: #6B675F">30 min · $22.000</span></span><span style="width: 24px; height: 24px; box-sizing: border-box; border-radius: 50%; border: 2px solid #D9D2C6"></span></button>
+<button type="button" aria-pressed="false" style="border: 1px solid #E7E2D9; background: #FFFFFF; border-radius: 14px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; text-align: left; font-family: Inter, sans-serif; color: #1B1A17; width: 100%"><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600; font-size: 15px">Tinte + cepillado</span><span style="font-size: 13px; color: #6B675F">1 h 30 min · $120.000</span></span><span style="width: 24px; height: 24px; box-sizing: border-box; border-radius: 50%; border: 2px solid #D9D2C6"></span></button>
+</div>
+</main>
+<footer style="position: absolute; left: 0; right: 0; bottom: 0; background: #FFFFFF; border-top: 1px solid #E7E2D9; padding: 14px 20px 22px; display: flex; flex-direction: column; gap: 8px">
+<a href="Booking.dc.html" style="height: 54px; border-radius: 14px; background: {{brand}}; color: #FFFFFF; text-decoration: none; font-weight: 600; font-size: 16px; display: flex; align-items: center; justify-content: center">Continuar · Corte + barba</a>
+<span style="text-align: center; font-size: 12px; color: #6B675F">45 min · $35.000 · pagas en el local</span>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"brand":{"editor":"color","default":"#1F3A5F","options":["#1F3A5F","#0E6B63","#8A2D4F","#1B1A17"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return { primary: this.props.primary ?? '#0E6B63', brand: this.props.brand ?? '#1F3A5F', joy: this.props.joy ?? '#E8603C' };
+}
+}
+</script>
+</body>
+</html>

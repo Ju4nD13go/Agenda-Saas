@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Reportes · panel del dueño</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0E6B63}a:hover{color:#0A4F49}
+.card{background:#FFFFFF;border:1px solid #E7E2D9;border-radius:16px}
+.lbl{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:#1B1A17}
+.inp{height:44px;box-sizing:border-box;border:1px solid #D9D2C6;border-radius:12px;padding:0 14px;font:400 15px Inter,sans-serif;color:#1B1A17;background:#FFFFFF;width:100%}
+
+</style>
+</helmet>
+<div style="min-height: 960px; background: #FAF8F4; font-family: Inter, sans-serif; color: #1B1A17; display: flex; flex-wrap: wrap">
+<nav aria-label="Menú principal" style="flex: 1 1 232px; max-width: 100%; box-sizing: border-box; background: #FFFFFF; border-right: 1px solid #E7E2D9; padding: 22px 16px; display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 0 8px">
+<div style="width: 34px; height: 34px; border-radius: 10px; background: {{primary}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="3.5"></rect><path d="M8 2.5v4M16 2.5v4M8.5 13.5l2.5 2.5 4.5-5"></path></svg></div>
+<span style="font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 20px">agenda</span>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid #E7E2D9; border-radius: 12px">
+<div style="width: 32px; height: 32px; border-radius: 9px; background: #1F3A5F; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">LE</div>
+<div style="display: flex; flex-direction: column; min-width: 0"><span style="font-size: 14px; font-weight: 600">Barbería La Esquina</span><span style="font-size: 12px; color: #6B675F">Dueño</span></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<a href="Agenda.dc.html" style="height: 42px; border-radius: 10px; color: #3F3C36; text-decoration: none; font-weight: 500; font-size: 15px; display: flex; align-items: center; gap: 12px; padding: 0 12px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="3"></rect><path d="M8 2.5v4M16 2.5v4M3 10h18"></path></svg>Agenda</a>
+<a href="Servicios.dc.html" style="height: 42px; border-radius: 10px; color: #3F3C36; text-decoration: none; font-weight: 500; font-size: 15px; display: flex; align-items: center; gap: 12px; padding: 0 12px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 3l12 18M18 3L6 21"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="18" r="3"></circle></svg>Servicios</a>
+<a href="Equipo.dc.html" style="height: 42px; border-radius: 10px; color: #3F3C36; text-decoration: none; font-weight: 500; font-size: 15px; display: flex; align-items: center; gap: 12px; padding: 0 12px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6 6 0 0 1 3.5 5.5"></path></svg>Equipo</a>
+<a href="Reportes.dc.html" aria-current="page" style="height: 42px; border-radius: 10px; background: #E3F1EE; color: #0A4F49; text-decoration: none; font-weight: 600; font-size: 15px; display: flex; align-items: center; gap: 12px; padding: 0 12px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Reportes</a>
+<a href="Ajustes.dc.html" style="height: 42px; border-radius: 10px; color: #3F3C36; text-decoration: none; font-weight: 500; font-size: 15px; display: flex; align-items: center; gap: 12px; padding: 0 12px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"></path></svg>Ajustes</a>
+</div>
+<div style="margin-top: auto; background: #F3EFE8; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 13px; font-weight: 600">Tu link de reservas</span>
+<span style="font-size: 13px; color: #3F3C36; word-break: break-all">agenda.co/la-esquina</span>
+<div style="display: flex; gap: 8px">
+<button type="button" style="flex: 1; height: 38px; border: 1px solid #D9D2C6; border-radius: 10px; background: #FFFFFF; font: 600 13px Inter, sans-serif; color: #1B1A17">Copiar</button>
+<button type="button" style="flex: 1; height: 38px; border: 1px solid #D9D2C6; border-radius: 10px; background: #FFFFFF; font: 600 13px Inter, sans-serif; color: #1B1A17">Ver QR</button>
+</div>
+</div>
+</nav>
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 24px 32px 32px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 4px; margin-right: auto">
+<h1 style="margin: 0; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 28px; letter-spacing: -0.02em">Reportes</h1>
+<span style="font-size: 14px; color: #6B675F">Semana del 15 al 21 de diciembre</span>
+</div>
+<div role="group" aria-label="Periodo" style="display: flex; background: #EFEAE2; border-radius: 12px; padding: 4px"><button type="button" aria-pressed="true" style="height: 36px; padding: 0 16px; border: none; border-radius: 9px; background: #FFFFFF; font: 600 14px Inter, sans-serif; color: #1B1A17">Esta semana</button><button type="button" aria-pressed="false" style="height: 36px; padding: 0 16px; border: none; border-radius: 9px; background: transparent; font: 500 14px Inter, sans-serif; color: #57534C">Este mes</button><button type="button" aria-pressed="false" style="height: 36px; padding: 0 16px; border: none; border-radius: 9px; background: transparent; font: 500 14px Inter, sans-serif; color: #57534C">Elegir fechas</button></div><button type="button" style="height: 44px; padding: 0 16px; border: 1px solid #D9D2C6; border-radius: 12px; background: #FFFFFF; font: 600 14px Inter, sans-serif; color: #1B1A17">Descargar</button>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px">
+<div class="card" style="padding: 16px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; color: #6B675F">Ingresos de citas atendidas</span><span style="font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 28px">$2.340.000</span><span style="font-size: 13px; color: #2F5F1C">12 % más que la semana pasada</span></div>
+<div class="card" style="padding: 16px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; color: #6B675F">Citas atendidas</span><span style="font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 28px">58</span><span style="font-size: 13px; color: #2F5F1C">De 64 agendadas</span></div>
+<div class="card" style="padding: 16px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; color: #6B675F">No llegaron</span><span style="font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 28px">2</span><span style="font-size: 13px; color: #57534C">3,4 % de las citas atendidas</span></div>
+<div class="card" style="padding: 16px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; color: #6B675F">Reservadas por el link</span><span style="font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 28px">64 %</span><span style="font-size: 13px; color: #2F5F1C">El resto las agendaste tú</span></div>
+</div>
+<section class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap"><h2 style="margin: 0; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 18px; font-weight: 700">El sábado es tu día más movido</h2><span style="font-size: 13px; color: #6B675F">Citas agendadas por día</span></div>
+<div style="display: flex; gap: 12px; align-items: flex-end; padding-top: 8px"><div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; height: 220px"><span style="font-size: 13px; font-weight: 600">9</span><div style="width: 100%; max-width: 56px; height: 116px; border-radius: 8px 8px 0 0; background: #9CCBC3"></div><span style="font-size: 13px; color: #6B675F">lun</span></div><div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; height: 220px"><span style="font-size: 13px; font-weight: 600">11</span><div style="width: 100%; max-width: 56px; height: 141px; border-radius: 8px 8px 0 0; background: #9CCBC3"></div><span style="font-size: 13px; color: #6B675F">mar</span></div><div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; height: 220px"><span style="font-size: 13px; font-weight: 600">8</span><div style="width: 100%; max-width: 56px; height: 103px; border-radius: 8px 8px 0 0; background: #9CCBC3"></div><span style="font-size: 13px; color: #6B675F">mié</span></div><div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; height: 220px"><span style="font-size: 13px; font-weight: 600">10</span><div style="width: 100%; max-width: 56px; height: 129px; border-radius: 8px 8px 0 0; background: #9CCBC3"></div><span style="font-size: 13px; color: #6B675F">jue</span></div><div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; height: 220px"><span style="font-size: 13px; font-weight: 600">12</span><div style="width: 100%; max-width: 56px; height: 154px; border-radius: 8px 8px 0 0; background: #9CCBC3"></div><span style="font-size: 13px; color: #6B675F">vie</span></div><div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; height: 220px"><span style="font-size: 13px; font-weight: 600">14</span><div style="width: 100%; max-width: 56px; height: 180px; border-radius: 8px 8px 0 0; background: {{primary}}"></div><span style="font-size: 13px; color: #6B675F">sáb</span></div><div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; height: 220px"><span style="font-size: 12px; color: #6B675F">Cerrado</span><div style="width: 100%; max-width: 56px; height: 2px; background: #E2DCD1"></div><span style="font-size: 13px; color: #6B675F">dom</span></div></div>
+</section>
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+<section class="card" style="flex: 1 1 340px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 18px; font-weight: 700">Servicios más pedidos</h2>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="display: flex; justify-content: space-between; font-size: 14px"><span>Corte + barba</span><span style="font-weight: 600">21</span></div><div style="height: 8px; border-radius: 8px; background: #F1ECE4"><div style="width: 100%; height: 8px; border-radius: 8px; background: {{primary}}"></div></div></div><div style="display: flex; flex-direction: column; gap: 6px"><div style="display: flex; justify-content: space-between; font-size: 14px"><span>Corte clásico</span><span style="font-weight: 600">17</span></div><div style="height: 8px; border-radius: 8px; background: #F1ECE4"><div style="width: 81%; height: 8px; border-radius: 8px; background: {{primary}}"></div></div></div><div style="display: flex; flex-direction: column; gap: 6px"><div style="display: flex; justify-content: space-between; font-size: 14px"><span>Tinte + cepillado</span><span style="font-weight: 600">8</span></div><div style="height: 8px; border-radius: 8px; background: #F1ECE4"><div style="width: 38%; height: 8px; border-radius: 8px; background: {{primary}}"></div></div></div><div style="display: flex; flex-direction: column; gap: 6px"><div style="display: flex; justify-content: space-between; font-size: 14px"><span>Perfilado de barba</span><span style="font-weight: 600">7</span></div><div style="height: 8px; border-radius: 8px; background: #F1ECE4"><div style="width: 33%; height: 8px; border-radius: 8px; background: {{primary}}"></div></div></div><div style="display: flex; flex-direction: column; gap: 6px"><div style="display: flex; justify-content: space-between; font-size: 14px"><span>Uñas semipermanentes</span><span style="font-weight: 600">5</span></div><div style="height: 8px; border-radius: 8px; background: #F1ECE4"><div style="width: 24%; height: 8px; border-radius: 8px; background: {{primary}}"></div></div></div>
+</section>
+<section class="card" style="flex: 1 1 340px; padding: 20px; display: flex; flex-direction: column; gap: 8px; overflow-x: auto">
+<h2 style="margin: 0 0 4px; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 18px; font-weight: 700">Por profesional</h2>
+<table style="width: 100%; border-collapse: collapse; min-width: 320px">
+<thead><tr><th style="text-align: left; font-size: 12px; font-weight: 600; color: #6B675F; padding: 8px 0; border-bottom: 1px solid #E7E2D9">Profesional</th><th style="text-align: left; font-size: 12px; font-weight: 600; color: #6B675F; padding: 8px 0; border-bottom: 1px solid #E7E2D9">Atendidas</th><th style="text-align: left; font-size: 12px; font-weight: 600; color: #6B675F; padding: 8px 0; border-bottom: 1px solid #E7E2D9">Ingresos</th><th style="text-align: left; font-size: 12px; font-weight: 600; color: #6B675F; padding: 8px 0; border-bottom: 1px solid #E7E2D9">No llegaron</th></tr></thead>
+<tbody>
+<tr><td style="padding: 12px 0; border-bottom: 1px solid #F1ECE4; font-size: 14px"><span style="display: inline-flex; align-items: center; gap: 8px; font-weight: 600"><span style="display: inline-flex; padding-left: 6px"><span style="width: 26px; height: 26px; border-radius: 50%; background: #1F3A5F; color: #FFFFFF; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; border: 2px solid #FFFFFF; margin-left: -6px">CA</span></span>Camilo</span></td><td style="padding: 12px 0; border-bottom: 1px solid #F1ECE4; font-size: 14px">24</td><td style="padding: 12px 0; border-bottom: 1px solid #F1ECE4; font-size: 14px">$920.000</td><td style="padding: 12px 0; border-bottom: 1px solid #F1ECE4; font-size: 14px">1</td></tr>
+<tr><td style="padding: 12px 0; border-bottom: 1px solid #F1ECE4; font-size: 14px"><span style="display: inline-flex; align-items: center; gap: 8px; font-weight: 600"><span style="display: inline-flex; padding-left: 6px"><span style="width: 26px; height: 26px; border-radius: 50%; background: #F3E4EA; color: #7A2645; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; border: 2px solid #FFFFFF; margin-left: -6px">LA</span></span>Laura</span></td><td style="padding: 12px 0; border-bottom: 1px solid #F1ECE4; font-size: 14px">16</td><td style="padding: 12px 0; border-bottom: 1px solid #F1ECE4; font-size: 14px">$810.000</td><td style="padding: 12px 0; border-bottom: 1px solid #F1ECE4; font-size: 14px">0</td></tr>
+<tr><td style="padding: 12px 0; border-bottom: 1px solid #F1ECE4; font-size: 14px"><span style="display: inline-flex; align-items: center; gap: 8px; font-weight: 600"><span style="display: inline-flex; padding-left: 6px"><span style="width: 26px; height: 26px; border-radius: 50%; background: #EFEAE2; color: #57534C; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; border: 2px solid #FFFFFF; margin-left: -6px">SE</span></span>Sebas</span></td><td style="padding: 12px 0; border-bottom: 1px solid #F1ECE4; font-size: 14px">18</td><td style="padding: 12px 0; border-bottom: 1px solid #F1ECE4; font-size: 14px">$610.000</td><td style="padding: 12px 0; border-bottom: 1px solid #F1ECE4; font-size: 14px">1</td></tr>
+</tbody>
+</table>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"primary":{"editor":"color","default":"#0E6B63","options":["#0E6B63","#2F4FB5","#6D3FC2","#1B1A17"]},"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+renderVals() {
+return { primary: this.props.primary ?? '#0E6B63', brand: this.props.brand ?? '#1F3A5F', joy: this.props.joy ?? '#E8603C' };
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Agenda del día · celular del dueño</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0E6B63}a:hover{color:#0A4F49}
+.card{background:#FFFFFF;border:1px solid #E7E2D9;border-radius:16px}
+.lbl{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:#1B1A17}
+.inp{height:44px;box-sizing:border-box;border:1px solid #D9D2C6;border-radius:12px;padding:0 14px;font:400 15px Inter,sans-serif;color:#1B1A17;background:#FFFFFF;width:100%}
+
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; overflow: hidden; background: #FAF8F4; font-family: Inter, sans-serif; color: #1B1A17; position: relative">
+<div style="padding: 20px 20px 0; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; gap: 12px">
+<div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; color: #6B675F">Hola, Camilo</span><h1 style="margin: 0; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; letter-spacing: -0.02em; font-size: 24px">Martes 22 de dic.</h1></div>
+<span style="width: 40px; height: 40px; border-radius: 12px; background: #1F3A5F; color: #FFFFFF; font-weight: 700; font-size: 13px; display: flex; align-items: center; justify-content: center">LE</span>
+</div>
+<div role="status" style="display: flex; align-items: center; gap: 12px; background: #FFFFFF; border: 1px solid #E7E2D9; border-radius: 14px; padding: 12px; box-shadow: 0 6px 20px rgba(27,26,23,0.08)">
+<span style="width: 36px; height: 36px; flex: none; border-radius: 10px; background: {{joy}}; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 1px"><span style="font-weight: 600; font-size: 14px">Nueva reserva por tu link</span><span style="font-size: 13px; color: #5A564E">Andrés · Corte + barba · 10:30 a. m.</span></div>
+</div>
+<div style="display: flex; gap: 6px"><button type="button" style="flex: 1; height: 56px; border: 1px solid #E2DCD1; border-radius: 12px; background: #FFFFFF; color: #1B1A17; font-family: Inter, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px"><span style="font-size: 11.5px; color: #6B675F">lun</span><span style="font-size: 16px; font-weight: 600">21</span></button><button type="button" aria-pressed="true" style="flex: 1; height: 56px; border: none; border-radius: 12px; background: {{primary}}; color: #FFFFFF; font-family: Inter, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px"><span style="font-size: 11.5px; opacity: 0.9">mar</span><span style="font-size: 16px; font-weight: 700">22</span></button><button type="button" style="flex: 1; height: 56px; border: 1px solid #E2DCD1; border-radius: 12px; background: #FFFFFF; color: #1B1A17; font-family: Inter, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px"><span style="font-size: 11.5px; color: #6B675F">mié</span><span style="font-size: 16px; font-weight: 600">23</span></button><button type="button" style="flex: 1; height: 56px; border: 1px solid #E2DCD1; border-radius: 12px; background: #FFFFFF; color: #1B1A17; font-family: Inter, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px"><span style="font-size: 11.5px; color: #6B675F">jue</span><span style="font-size: 16px; font-weight: 600">24</span></button><button type="button" style="flex: 1; height: 56px; border: 1px solid #E2DCD1; border-radius: 12px; background: #FFFFFF; color: #1B1A17; font-family: Inter, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px"><span style="font-size: 11.5px; color: #6B675F">sáb</span><span style="font-size: 16px; font-weight: 600">26</span></button></div>
+<div style="display: flex; gap: 8px; font-size: 13px"><span style="padding: 6px 10px; border-radius: 999px; background: #F3EFE8; font-weight: 600">4 citas tuyas hoy</span><span style="padding: 6px 10px; border-radius: 999px; background: #F3EFE8; font-weight: 600">$140.000 esperados</span></div>
+</div>
+<div style="padding: 14px 20px 0; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; gap: 12px">
+<span style="width: 52px; flex: none; text-align: right; font-size: 13px; font-weight: 600; color: #57534C; padding-top: 12px">9:00</span>
+<div style="flex: 1; min-width: 0; background: #FFFFFF; border: 1px solid #E7E2D9; border-left: 4px solid #4E8A33; border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; ">
+<div style="display: flex; justify-content: space-between; gap: 8px; align-items: center"><span style="font-weight: 600; font-size: 15px">Juan Pablo</span><span style="font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: #E8F3E1; color: #2F5F1C; white-space: nowrap">Atendida</span></div>
+<span style="font-size: 13px; color: #6B675F">Corte + barba · 45 min</span>
+
+</div>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; padding-left: 20px" aria-hidden="true"><span style="font-size: 12px; font-weight: 700; color: {{joy}}">AHORA</span><span style="flex: 1; height: 2px; background: {{joy}}"></span></div>
+<div style="display: flex; gap: 12px">
+<span style="width: 52px; flex: none; text-align: right; font-size: 13px; font-weight: 600; color: #57534C; padding-top: 12px">10:30</span>
+<div style="flex: 1; min-width: 0; background: #FFFFFF; border: 1px solid #E7E2D9; border-left: 4px solid #0E6B63; border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 0 0 2px #0E6B63 inset">
+<div style="display: flex; justify-content: space-between; gap: 8px; align-items: center"><span style="font-weight: 600; font-size: 15px">Andrés</span><span style="font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: #E3F1EE; color: #0A4F49; white-space: nowrap">En curso</span></div>
+<span style="font-size: 13px; color: #6B675F">Corte + barba · 45 min · reservó por el link</span>
+<div style="display: flex; gap: 8px; margin-top: 2px"><button type="button" style="flex: 1; height: 40px; border: none; border-radius: 10px; background: {{primary}}; color: #FFFFFF; font: 600 14px Inter, sans-serif">Atendida</button><button type="button" style="flex: 1; height: 40px; border: 1px solid #D9D2C6; border-radius: 10px; background: #FFFFFF; color: #1B1A17; font: 600 14px Inter, sans-serif">No llegó</button></div>
+</div>
+</div>
+<div style="display: flex; gap: 12px">
+<span style="width: 52px; flex: none; text-align: right; font-size: 13px; font-weight: 600; color: #57534C; padding-top: 12px">11:30</span>
+<div style="flex: 1; min-width: 0; background: #FFFFFF; border: 1px solid #E7E2D9; border-left: 4px solid #0E6B63; border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; ">
+<div style="display: flex; justify-content: space-between; gap: 8px; align-items: center"><span style="font-weight: 600; font-size: 15px">Diego</span><span style="font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: #E3F1EE; color: #0A4F49; white-space: nowrap">Confirmada</span></div>
+<span style="font-size: 13px; color: #6B675F">Corte clásico · 30 min</span>
+
+</div>
+</div>
+<div style="display: flex; gap: 12px">
+<span style="width: 52px; flex: none; text-align: right; font-size: 13px; font-weight: 600; color: #57534C; padding-top: 12px">2:00</span>
+<div style="flex: 1; min-width: 0; background: #FFFFFF; border: 1px solid #E7E2D9; border-left: 4px solid #B86E0A; border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; ">
+<div style="display: flex; justify-content: space-between; gap: 8px; align-items: center"><span style="font-weight: 600; font-size: 15px">Mateo</span><span style="font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: #FDF0D5; color: #8A4B06; white-space: nowrap">Pendiente</span></div>
+<span style="font-size: 13px; color: #6B675F">Corte + barba · 45 min</span>
+
+</div>
+</div>
+</div>
+<button type="button" aria-label="Nueva cita" style="position: absolute; right: 20px; bottom: 92px; width: 60px; height: 60px; border: none; border-radius: 20px; background: {{primary}}; box-shadow: 0 10px 24px rgba(14,107,99,0.35); display: flex; align-items: center; justify-content: center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+<nav aria-label="Menú principal" style="position: absolute; left: 0; right: 0; bottom: 0; background: #FFFFFF; border-top: 1px solid #E7E2D9; padding: 6px 8px 16px; display: flex">
+<a href="#" aria-current="page" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0; text-decoration: none; font-size: 11.5px; font-weight: 600; color: #0A4F49"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="3"></rect><path d="M8 2.5v4M16 2.5v4M3 10h18"></path></svg>Agenda</a><a href="#" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0; text-decoration: none; font-size: 11.5px; font-weight: 600; color: #57534C"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 3l12 18M18 3L6 21"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="18" r="3"></circle></svg>Servicios</a><a href="#" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0; text-decoration: none; font-size: 11.5px; font-weight: 600; color: #57534C"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6 6 0 0 1 3.5 5.5"></path></svg>Equipo</a><a href="#" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0; text-decoration: none; font-size: 11.5px; font-weight: 600; color: #57534C"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Reportes</a><a href="#" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0; text-decoration: none; font-size: 11.5px; font-weight: 600; color: #57534C"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"></path></svg>Ajustes</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"primary":{"editor":"color","default":"#0E6B63","options":["#0E6B63","#2F4FB5","#6D3FC2","#1B1A17"]},"joy":{"editor":"color","default":"#E8603C","options":["#E8603C","#E9A23B","#D6457A"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return { primary: this.props.primary ?? '#0E6B63', brand: this.props.brand ?? '#1F3A5F', joy: this.props.joy ?? '#E8603C' };
+}
+}
+</script>
+</body>
+</html>

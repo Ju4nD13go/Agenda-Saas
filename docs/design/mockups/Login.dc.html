@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Entrar · Agenda</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0E6B63}a:hover{color:#0A4F49}
+.card{background:#FFFFFF;border:1px solid #E7E2D9;border-radius:16px}
+.lbl{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:#1B1A17}
+.inp{height:44px;box-sizing:border-box;border:1px solid #D9D2C6;border-radius:12px;padding:0 14px;font:400 15px Inter,sans-serif;color:#1B1A17;background:#FFFFFF;width:100%}
+
+</style>
+</helmet>
+<div style="min-height: 900px; background: #FAF8F4; font-family: Inter, sans-serif; color: #1B1A17; display: flex; flex-wrap: wrap">
+<section style="flex: 1 1 420px; box-sizing: border-box; background: {{primary}}; color: #FFFFFF; padding: 40px 48px; display: flex; flex-direction: column; gap: 32px">
+<div style="display: flex; align-items: center; gap: 10px"><div style="width: 36px; height: 36px; border-radius: 10px; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0E6B63" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="3.5"></rect><path d="M8 2.5v4M16 2.5v4M8.5 13.5l2.5 2.5 4.5-5"></path></svg></div><span style="font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 22px; color: #FFFFFF">agenda</span></div>
+<div style="display: flex; flex-direction: column; gap: 20px; margin: auto 0; max-width: 480px">
+<span style="align-self: flex-start; font-size: 13px; font-weight: 600; padding: 5px 12px; border-radius: 999px; background: rgba(255,255,255,0.16)">Beta gratuita</span>
+<p style="margin: 0; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; letter-spacing: -0.02em; font-size: 40px; line-height: 1.1">Tu agenda llena, sin perseguir clientes por chat.</p>
+<ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 14px">
+<li style="display: flex; gap: 12px; align-items: flex-start; font-size: 16px; line-height: 1.45"><span style="flex: none; width: 24px; height: 24px; border-radius: 50%; background: rgba(255,255,255,0.18); display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>Tus clientes reservan solos desde un link, a cualquier hora.</li>
+<li style="display: flex; gap: 12px; align-items: flex-start; font-size: 16px; line-height: 1.45"><span style="flex: none; width: 24px; height: 24px; border-radius: 50%; background: rgba(255,255,255,0.18); display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>Cero citas cruzadas entre tu equipo.</li>
+<li style="display: flex; gap: 12px; align-items: flex-start; font-size: 16px; line-height: 1.45"><span style="flex: none; width: 24px; height: 24px; border-radius: 50%; background: rgba(255,255,255,0.18); display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>Recordatorios por correo para que nadie se te olvide.</li>
+</ul>
+<div style="background: #FFFFFF; color: #1B1A17; border-radius: 16px; padding: 14px 16px; display: flex; align-items: center; gap: 12px; max-width: 360px; box-shadow: 0 12px 32px rgba(0,0,0,0.18)">
+<span style="width: 40px; height: 40px; flex: none; border-radius: 12px; background: {{joy}}; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600; font-size: 14px">Nueva reserva · Andrés</span><span style="font-size: 13px; color: #6B675F">Corte + barba · mar 22, 10:30 a. m.</span></div>
+</div>
+</div>
+</section>
+<section style="flex: 1 1 420px; box-sizing: border-box; padding: 40px 24px; display: flex; align-items: center; justify-content: center">
+<form style="width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; flex-direction: column; gap: 6px"><h1 style="margin: 0; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; letter-spacing: -0.02em; font-size: 30px">Entra a tu cuenta</h1><span style="font-size: 15px; color: #5A564E">Qué bueno verte de nuevo.</span></div>
+<label class="lbl">Correo<input class="inp" type="email" value="camilo@laesquina.co" autocomplete="email" style="height: 48px"></label><label class="lbl">Contraseña<div style="position: relative"><input class="inp" type="password" value="contrasena123" autocomplete="current-password" style="height: 48px; padding-right: 92px"><button type="button" style="position: absolute; right: 4px; top: 4px; height: 40px; padding: 0 12px; border: none; border-radius: 10px; background: transparent; font: 600 14px Inter, sans-serif; color: #0E6B63">Mostrar</button></div></label><a href="#" style="align-self: flex-end; font-size: 14px; font-weight: 600; text-decoration: none; padding: 4px 0">¿Olvidaste tu contraseña?</a>
+<button type="button" style="height: 52px; border: none; border-radius: 14px; background: {{primary}}; color: #FFFFFF; font: 600 16px Inter, sans-serif">Entrar</button>
+<p style="margin: 0; text-align: center; font-size: 15px; color: #5A564E">¿Todavía no tienes cuenta? <a href="Registro.dc.html" style="font-weight: 600">Créala gratis</a></p>
+</form>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"primary":{"editor":"color","default":"#0E6B63","options":["#0E6B63","#2F4FB5","#6D3FC2","#1B1A17"]},"joy":{"editor":"color","default":"#E8603C","options":["#E8603C","#E9A23B","#D6457A"]},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return { primary: this.props.primary ?? '#0E6B63', brand: this.props.brand ?? '#1F3A5F', joy: this.props.joy ?? '#E8603C' };
+}
+}
+</script>
+</body>
+</html>

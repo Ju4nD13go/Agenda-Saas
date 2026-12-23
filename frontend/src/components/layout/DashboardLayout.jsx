@@ -6,6 +6,8 @@ import toast from 'react-hot-toast'
 import api from '../../services/api'
 import { logOut } from '../../services/session'
 import { useMe } from '../../hooks/useMe'
+import { suggestEmail } from '../../lib/emailSuggestion'
+import ChangeEmailForm from '../ChangeEmailForm'
 import { Button } from '../ui/button'
 import { Separator } from '../ui/separator'
 
@@ -140,8 +142,11 @@ function AccountState({ me, isError, retry }) {
   return <Outlet />
 }
 
-// Until the email is confirmed: a friendly reminder, nothing is blocked
+// Until the email is confirmed: a friendly reminder, nothing is blocked. A mistyped email
+// never gets the link, so this is where the person notices and fixes it.
 function EmailReminder({ email }) {
+  const [fixing, setFixing] = useState(false)
+  const suggestion = suggestEmail(email)
   const resend = useMutation({
     mutationFn: () => api.post('/users/me/confirm-email/resend/'),
     onSuccess: () =>
@@ -166,18 +171,40 @@ function EmailReminder({ email }) {
         tu contraseña si la olvidas. Te escribimos a{' '}
         <span className="break-words font-medium">{email}</span>.
       </p>
-      <Button
-        variant="outline"
-        className="min-h-11 bg-white"
-        onClick={() => resend.mutate()}
-        disabled={resend.isPending || resend.isSuccess}
-      >
-        {resend.isPending
-          ? 'Enviando…'
-          : resend.isSuccess
-            ? 'Enviado, revisa tu correo'
-            : 'Enviarme el correo otra vez'}
-      </Button>
+      {suggestion && !fixing && (
+        <p>
+          Revisa cómo está escrito: ¿quisiste decir{' '}
+          <strong className="break-words">{suggestion}</strong>?
+        </p>
+      )}
+      {fixing ? (
+        <ChangeEmailForm
+          initialEmail={suggestion ?? email}
+          onDone={(data) => {
+            setFixing(false)
+            toast.success(data.message)
+          }}
+          onCancel={() => setFixing(false)}
+        />
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            className="min-h-11 bg-white"
+            onClick={() => resend.mutate()}
+            disabled={resend.isPending || resend.isSuccess}
+          >
+            {resend.isPending
+              ? 'Enviando…'
+              : resend.isSuccess
+                ? 'Enviado, revisa tu correo'
+                : 'Enviarme el correo otra vez'}
+          </Button>
+          <Button variant="outline" className="min-h-11 bg-white" onClick={() => setFixing(true)}>
+            ¿Está mal escrito? Corrígelo
+          </Button>
+        </div>
+      )}
     </section>
   )
 }

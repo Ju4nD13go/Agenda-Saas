@@ -62,6 +62,7 @@ NOT_TENANT_DATA = {
     'password_reset',
     'confirm_email',
     'confirm_email_resend',  # only the caller's own account
+    'change_email',  # only the caller's own account
 }
 
 

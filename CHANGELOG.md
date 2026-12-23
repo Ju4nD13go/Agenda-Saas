@@ -8,6 +8,9 @@
 - Si abres el enlace de confirmación con otra cuenta abierta, la pantalla te lo dice y te deja entrar con la cuenta correcta.
 - Si olvidas tu contraseña y tu correo todavía no está confirmado, no llega un enlace para crear otra: llega un correo con un botón para escribirnos por WhatsApp, y te ayudamos a entrar.
 - Invitar a alguien por correo requiere que tengas tu propio correo confirmado. Mientras tanto, la página "Tu equipo" no pide correo e invitas por WhatsApp como siempre.
+- ¿Escribiste mal tu correo al crear la cuenta? El aviso amarillo del panel lo nota ("¿quisiste decir…?") y te deja corregirlo con tu contraseña mientras no esté confirmado. El enlace nuevo llega al correo corregido.
+- Al escribir un correo que parece mal escrito (como `gmial.com` o `hotmail.co`), la app pregunta «¿Quisiste decir…?» y lo arregla con un toque. Nunca bloquea: si tu correo es así, sigues igual. Está al crear la cuenta, al invitar a alguien, al unirse con un enlace de WhatsApp y al corregir el correo.
+- La pantalla de confirmar el correo resalta el dominio, avisa si parece mal escrito y tiene «No, está mal escrito».
 
 ### Seguridad
 

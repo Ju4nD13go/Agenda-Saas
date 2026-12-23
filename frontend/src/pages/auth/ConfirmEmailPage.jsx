@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
@@ -5,6 +6,8 @@ import api from '../../services/api'
 import { logOut } from '../../services/session'
 import useAuthStore from '../../store/authStore'
 import { useMe } from '../../hooks/useMe'
+import { suggestEmail } from '../../lib/emailSuggestion'
+import ChangeEmailForm from '../../components/ChangeEmailForm'
 import { Button } from '../../components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader } from '../../components/ui/card'
 
@@ -58,6 +61,8 @@ function ConfirmAs({ token, loginLink }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { data: me, isError, refetch } = useMe()
+  const [fixing, setFixing] = useState(false)
+  const [movedTo, setMovedTo] = useState(null) // the corrected email, once saved
   const confirm = useMutation({
     mutationFn: async () => (await api.post('/users/confirm-email/', { token })).data,
     // The reminder in the panel disappears right away
@@ -77,6 +82,15 @@ function ConfirmAs({ token, loginLink }) {
     return (
       <Frame title="¡Listo! Tu correo está confirmado" action={goToAgenda('Ir a mi cuenta')}>
         Ahora te llegan los avisos de tus citas y puedes recuperar tu contraseña si la olvidas.
+      </Frame>
+    )
+  }
+
+  if (movedTo) {
+    return (
+      <Frame title="Revisa tu correo nuevo" action={goToAgenda('Ir a mi cuenta')}>
+        Te enviamos un enlace a <strong className="break-words">{movedTo}</strong>. Ábrelo para
+        confirmar tu correo. El enlace que abriste ya no sirve.
       </Frame>
     )
   }
@@ -148,11 +162,37 @@ function ConfirmAs({ token, loginLink }) {
     )
   }
 
+  // The domain stands out and a likely typo is pointed out: someone tricked into opening this
+  // link must notice gmial.com before confirming it
+  const at = me.email.lastIndexOf('@')
+  const suggestion = suggestEmail(me.email)
+  if (fixing) {
+    return (
+      <Frame
+        title="Corrige tu correo"
+        action={
+          <ChangeEmailForm
+            initialEmail={suggestion ?? me.email}
+            onDone={(data) => setMovedTo(data.email)}
+            onCancel={() => setFixing(false)}
+          />
+        }
+      >
+        Escríbelo bien y te enviamos un enlace nuevo para confirmarlo.
+      </Frame>
+    )
+  }
   return (
     <Frame
       title="Confirma tu correo"
       action={
         <>
+          {suggestion && (
+            <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+              Revisa cómo está escrito: ¿quisiste decir{' '}
+              <strong className="break-words">{suggestion}</strong>?
+            </p>
+          )}
           {confirm.isError && (
             <p role="alert" className="text-sm text-red-700">
               {response
@@ -160,17 +200,32 @@ function ConfirmAs({ token, loginLink }) {
                 : 'No pudimos conectarnos. Revisa tu internet e inténtalo de nuevo.'}
             </p>
           )}
+          {/* With a likely typo, fixing it is the main action */}
           <Button
+            variant={suggestion ? 'outline' : 'default'}
             className="w-full min-h-11"
             onClick={() => confirm.mutate()}
             disabled={confirm.isPending}
           >
             {confirm.isPending ? 'Confirmando…' : 'Sí, confirmar mi correo'}
           </Button>
+          <Button
+            variant={suggestion ? 'default' : 'outline'}
+            className="w-full min-h-11"
+            onClick={() => setFixing(true)}
+          >
+            No, está mal escrito
+          </Button>
         </>
       }
     >
-      ¿Este es tu correo? <strong className="break-words">{me.email}</strong>
+      ¿Este es tu correo?
+      <span className="mt-2 block break-words text-lg text-gray-900">
+        {me.email.slice(0, at)}@
+        <strong className="underline decoration-2 underline-offset-4">
+          {me.email.slice(at + 1)}
+        </strong>
+      </span>
     </Frame>
   )
 }

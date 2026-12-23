@@ -11,6 +11,7 @@ import { queryClient } from '../../lib/queryClient'
 import useAuthStore from '../../store/authStore'
 import { useMe } from '../../hooks/useMe'
 import PasswordInput from '../../components/PasswordInput'
+import EmailSuggestion from '../../components/EmailSuggestion'
 import PasswordRules from '../../components/PasswordRules'
 import { meetsPasswordRules } from '../../lib/passwordRules'
 import { Button } from '../../components/ui/button'
@@ -197,7 +198,7 @@ function NewAccount({ token, email, onJoined }) {
   const open = !email // the person writes their own email
   const fieldsSchema = open ? openLinkSchema : schema
   const [loading, setLoading] = useState(false)
-  const { register, handleSubmit, setError, control, formState: { errors } } = useForm({
+  const { register, handleSubmit, setError, setValue, control, formState: { errors, touchedFields } } = useForm({
     resolver: zodResolver(fieldsSchema),
   })
   const password = useWatch({ control, name: 'password', defaultValue: '' })
@@ -291,6 +292,10 @@ function NewAccount({ token, email, onJoined }) {
           <p id="email-hint" className="text-sm text-gray-600">
             Con él entras a Agenda. Te enviaremos un enlace para confirmarlo.
           </p>
+          <EmailSuggestion
+            email={touchedFields.email ? typedEmail : ''}
+            onUse={(suggestion) => setValue('email', suggestion, { shouldValidate: true })}
+          />
           {errors.email && (
             <p role="alert" className="text-sm text-red-600">{errors.email.message}</p>
           )}

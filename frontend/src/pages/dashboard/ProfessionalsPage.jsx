@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import toast from 'react-hot-toast'
 import { Copy, MessageCircle, UserPlus } from 'lucide-react'
 import api from '../../services/api'
 import { useMe } from '../../hooks/useMe'
+import EmailSuggestion from '../../components/EmailSuggestion'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
 import { Label } from '../../components/ui/label'
@@ -92,11 +93,13 @@ export default function ProfessionalsPage() {
     reset,
     setValue,
     setError,
-    formState: { errors },
+    control,
+    formState: { errors, touchedFields },
   } = useForm({
     resolver: zodResolver(schema),
     defaultValues: { name: '', email: '', service_ids: [] },
   })
+  const inviteEmail = useWatch({ control, name: 'email' })
 
   // With a single service there is nothing to choose: mark it
   const onlyService = activeServices.length === 1 ? String(activeServices[0].id) : null
@@ -237,6 +240,11 @@ export default function ProfessionalsPage() {
                     Si lo escribes, también le llega por correo. Si no, le mandas el enlace por
                     WhatsApp.
                   </p>
+                  {/* A typo would send the link (the key to the team) to a stranger */}
+                  <EmailSuggestion
+                    email={touchedFields.email ? inviteEmail : ''}
+                    onUse={(suggestion) => setValue('email', suggestion, { shouldValidate: true })}
+                  />
                   {errors.email && (
                     <p id="invite-email-error" role="alert" className="text-sm text-red-600">
                       {errors.email.message}

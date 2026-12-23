@@ -173,6 +173,7 @@ REST_FRAMEWORK = {
         'email_confirm': '30/hour',  # per IP: opening the confirmation link
         'email_confirm_resend': '5/hour',  # per account: "Enviarme el correo otra vez"
         'email_confirm_resend_day': '10/day',  # per account: the address isn't confirmed
+        'email_change': '5/hour',  # per account: correcting a mistyped email
         'register': '5/hour',  # per IP: each sign-up sends an email
     },
     # Proxies in front of Django that set X-Forwarded-For (0 = use the connection's IP).

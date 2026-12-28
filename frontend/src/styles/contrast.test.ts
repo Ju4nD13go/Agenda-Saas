@@ -48,6 +48,7 @@ const TEXT: [string, string][] = [
   ['status-completed-fg', 'card'], // good news under a number
   ['sidebar-foreground', 'sidebar'],
   ['sidebar-accent-foreground', 'sidebar-accent'],
+  ['brand-foreground', 'brand'], // a business's initials
   ...STATUSES.map((s): [string, string] => [`status-${s}-fg`, `status-${s}-bg`]),
 ]
 

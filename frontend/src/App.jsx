@@ -14,17 +14,11 @@ import ForgotPasswordPage from './pages/auth/ForgotPasswordPage'
 import ResetPasswordPage from './pages/auth/ResetPasswordPage'
 import ConfirmEmailPage from './pages/auth/ConfirmEmailPage'
 
-// Dashboard
-import DashboardLayout from './components/layout/DashboardLayout'
-import AgendaPage from './pages/dashboard/AgendaPage'
-import ServicesPage from './pages/dashboard/ServicesPage'
-import ProfessionalsPage from './pages/dashboard/ProfessionalsPage'
-import ReportsPage from './pages/dashboard/ReportsPage'
-import SettingsPage from './pages/dashboard/SettingsPage'
+// Dashboard: its frame and its sections
+import DashboardRoutes from './pages/dashboard/DashboardRoutes'
 
 // Public
 import BookingPage from './pages/public/BookingPage'
-import { useMe } from './hooks/useMe'
 import InvitationPage from './pages/public/InvitationPage'
 import { nextPage } from './lib/next'
 
@@ -63,13 +57,6 @@ function PrivateRoute({ children }) {
   return <SessionGate>{status === 'in' ? children : <Navigate to="/login" />}</SessionGate>
 }
 
-// Pages only the owner uses; a professional who opens one goes back to their agenda
-function OwnerRoute({ children }) {
-  const { data: me, isLoading } = useMe()
-  if (isLoading) return null
-  return me?.role === 'owner' ? children : <Navigate to="/dashboard" replace />
-}
-
 function PublicRoute({ children }) {
   const status = useAuthStore((state) => state.status)
   const { search } = useLocation()
@@ -93,13 +80,7 @@ export default function App() {
           <Route path="/confirmar-correo/:token" element={<SessionGate><ConfirmEmailPage /></SessionGate>} />
 
           {/* Rutas privadas */}
-          <Route path="/dashboard" element={<PrivateRoute><DashboardLayout /></PrivateRoute>}>
-            <Route index element={<AgendaPage />} />
-            <Route path="services" element={<OwnerRoute><ServicesPage /></OwnerRoute>} />
-            <Route path="professionals" element={<OwnerRoute><ProfessionalsPage /></OwnerRoute>} />
-            <Route path="reports" element={<OwnerRoute><ReportsPage /></OwnerRoute>} />
-            <Route path="settings" element={<OwnerRoute><SettingsPage /></OwnerRoute>} />
-          </Route>
+          <Route path="/dashboard/*" element={<PrivateRoute><DashboardRoutes /></PrivateRoute>} />
 
           {UiPage && (
             <Route path="/dev/ui" element={<Suspense fallback={null}><UiPage /></Suspense>} />

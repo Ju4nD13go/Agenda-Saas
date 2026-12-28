@@ -52,6 +52,8 @@
     --color-joy: var(--joy);
     --color-sand: var(--sand);
     --color-switch-thumb: var(--switch-thumb);
+    --color-brand: var(--brand);
+    --color-brand-foreground: var(--brand-foreground);
     /* An appointment's state: edge (agenda), background and text (badge) */
     --color-status-confirmed: var(--status-confirmed);
     --color-status-confirmed-bg: var(--status-confirmed-bg);
@@ -105,6 +107,10 @@
     --ring: #0E6B63;
     /* The knob of a switch: must stand out from the track, on (primary) and off (input) */
     --switch-thumb: #FFFFFF;
+    /* The business's own color (DESIGN.md 2.4): its initials, and later its public page.
+       Same in dark mode. Ajustes will let each business pick it. */
+    --brand: #1F3A5F;
+    --brand-foreground: #FFFFFF;
     --joy: #E8603C;
     --sand: #F3EFE8;
     --status-confirmed: #0E6B63;

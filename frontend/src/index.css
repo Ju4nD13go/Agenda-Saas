@@ -1,13 +1,19 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/geist";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/plus-jakarta-sans";
+
+/*
+ * The look of the app: "cálida y confiable" (docs/design/DESIGN.md, section 2).
+ * Colors are #RRGGBB so src/styles/contrast.test.ts can check they stay readable.
+ */
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-    --font-heading: var(--font-sans);
-    --font-sans: 'Geist Variable', sans-serif;
+    --font-sans: 'Inter Variable', system-ui, sans-serif;
+    --font-heading: 'Plus Jakarta Sans Variable', 'Inter Variable', sans-serif;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -24,7 +30,9 @@
     --color-ring: var(--ring);
     --color-input: var(--input);
     --color-border: var(--border);
+    --color-border-strong: var(--border-strong);
     --color-destructive: var(--destructive);
+    --color-error: var(--error);
     --color-accent-foreground: var(--accent-foreground);
     --color-accent: var(--accent);
     --color-muted-foreground: var(--muted-foreground);
@@ -33,98 +41,177 @@
     --color-secondary: var(--secondary);
     --color-primary-foreground: var(--primary-foreground);
     --color-primary: var(--primary);
+    --color-primary-hover: var(--primary-hover);
+    --color-primary-soft: var(--primary-soft);
     --color-popover-foreground: var(--popover-foreground);
     --color-popover: var(--popover);
     --color-card-foreground: var(--card-foreground);
     --color-card: var(--card);
     --color-foreground: var(--foreground);
     --color-background: var(--background);
-    --radius-sm: calc(var(--radius) * 0.6);
-    --radius-md: calc(var(--radius) * 0.8);
-    --radius-lg: var(--radius);
-    --radius-xl: calc(var(--radius) * 1.4);
-    --radius-2xl: calc(var(--radius) * 1.8);
-    --radius-3xl: calc(var(--radius) * 2.2);
-    --radius-4xl: calc(var(--radius) * 2.6);
+    --color-joy: var(--joy);
+    --color-sand: var(--sand);
+    --color-switch-thumb: var(--switch-thumb);
+    /* An appointment's state: edge (agenda), background and text (badge) */
+    --color-status-confirmed: var(--status-confirmed);
+    --color-status-confirmed-bg: var(--status-confirmed-bg);
+    --color-status-confirmed-fg: var(--status-confirmed-fg);
+    --color-status-pending: var(--status-pending);
+    --color-status-pending-bg: var(--status-pending-bg);
+    --color-status-pending-fg: var(--status-pending-fg);
+    --color-status-completed: var(--status-completed);
+    --color-status-completed-bg: var(--status-completed-bg);
+    --color-status-completed-fg: var(--status-completed-fg);
+    --color-status-noshow: var(--status-noshow);
+    --color-status-noshow-bg: var(--status-noshow-bg);
+    --color-status-noshow-fg: var(--status-noshow-fg);
+    --color-status-cancelled: var(--status-cancelled);
+    --color-status-cancelled-bg: var(--status-cancelled-bg);
+    --color-status-cancelled-fg: var(--status-cancelled-fg);
+    /* 10 px hour buttons and chips · 12 px buttons and fields · 16 px cards */
+    --radius-sm: 8px;
+    --radius-md: 10px;
+    --radius-lg: 12px;
+    --radius-xl: 16px;
+    --radius-2xl: 20px;
+    --radius-3xl: 24px;
+    --radius-4xl: 32px;
 }
 
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+    --radius: 0.75rem;
+    --background: #FAF8F4;
+    --foreground: #1B1A17;
+    --card: #FFFFFF;
+    --card-foreground: #1B1A17;
+    --popover: #FFFFFF;
+    --popover-foreground: #1B1A17;
+    --primary: #0E6B63;
+    --primary-foreground: #FFFFFF;
+    --primary-hover: #0A4F49;
+    --primary-soft: #E3F1EE;
+    --secondary: #FFFFFF;
+    --secondary-foreground: #1B1A17;
+    --muted: #F3EFE8;
+    --muted-foreground: #6B675F;
+    --accent: #E3F1EE;
+    --accent-foreground: #0A4F49;
+    --destructive: #C2452A;
+    --error: #9A3416;
+    --border: #E7E2D9;
+    /* Buttons and chips: soft. Fields and a switch that is off: dark enough to see (3:1) */
+    --border-strong: #D9D2C6;
+    --input: #968F83;
+    --ring: #0E6B63;
+    /* The knob of a switch: must stand out from the track, on (primary) and off (input) */
+    --switch-thumb: #FFFFFF;
+    --joy: #E8603C;
+    --sand: #F3EFE8;
+    --status-confirmed: #0E6B63;
+    --status-confirmed-bg: #E3F1EE;
+    --status-confirmed-fg: #0A4F49;
+    --status-pending: #B86E0A;
+    --status-pending-bg: #FDF0D5;
+    --status-pending-fg: #8A4B06;
+    --status-completed: #4E8A33;
+    --status-completed-bg: #E8F3E1;
+    --status-completed-fg: #2F5F1C;
+    --status-noshow: #8A857C;
+    --status-noshow-bg: #F1EEEA;
+    --status-noshow-fg: #57534C;
+    --status-cancelled: #C2452A;
+    --status-cancelled-bg: #FBE7E1;
+    --status-cancelled-fg: #9A3416;
+    --chart-1: #0E6B63;
+    --chart-2: #9CCBC3;
+    --chart-3: #E8603C;
+    --chart-4: #1F3A5F;
+    --chart-5: #B86E0A;
+    --sidebar: #FFFFFF;
+    --sidebar-foreground: #3F3C36;
+    --sidebar-primary: #0E6B63;
+    --sidebar-primary-foreground: #FFFFFF;
+    --sidebar-accent: #E3F1EE;
+    --sidebar-accent-foreground: #0A4F49;
+    --sidebar-border: #E7E2D9;
+    --sidebar-ring: #0E6B63;
 }
 
+/* Dark mode: ready and checked, but the app turns it on only when every screen has the new design */
 .dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
+    --background: #141311;
+    --foreground: #F4F1EC;
+    --card: #1E1C19;
+    --card-foreground: #F4F1EC;
+    --popover: #1E1C19;
+    --popover-foreground: #F4F1EC;
+    --primary: #3FB3A5;
+    --primary-foreground: #0B1F1D;
+    --primary-hover: #62C3B7;
+    --primary-soft: #16332F;
+    --secondary: #1E1C19;
+    --secondary-foreground: #F4F1EC;
+    --muted: #26231F;
+    --muted-foreground: #A8A298;
+    --accent: #16332F;
+    --accent-foreground: #BFE6DF;
+    --destructive: #E46A4F;
+    --error: #F4AE9A;
+    --border: #34302A;
+    --border-strong: #4A443C;
+    --input: #746D62;
+    --ring: #3FB3A5;
+    --switch-thumb: #141311;
+    --joy: #F07A57;
+    --sand: #26231F;
+    --status-confirmed: #3FB3A5;
+    --status-confirmed-bg: #16332F;
+    --status-confirmed-fg: #BFE6DF;
+    --status-pending: #D99A3A;
+    --status-pending-bg: #3A2A0E;
+    --status-pending-fg: #F4C987;
+    --status-completed: #7DB85F;
+    --status-completed-bg: #1F3318;
+    --status-completed-fg: #BCDDA6;
+    --status-noshow: #8A857C;
+    --status-noshow-bg: #2A2723;
+    --status-noshow-fg: #CFC9BF;
+    --status-cancelled: #E46A4F;
+    --status-cancelled-bg: #3D1D14;
+    --status-cancelled-fg: #F4AE9A;
+    --sidebar: #1A1816;
+    --sidebar-foreground: #D9D4CB;
+    --sidebar-primary: #3FB3A5;
+    --sidebar-primary-foreground: #0B1F1D;
+    --sidebar-accent: #16332F;
+    --sidebar-accent-foreground: #BFE6DF;
+    --sidebar-border: #34302A;
+    --sidebar-ring: #3FB3A5;
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
-    }
-  body {
-    @apply bg-background text-foreground;
-    }
+  }
   html {
     @apply font-sans;
-    }
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-size: 0.9375rem; /* 15 px */
+    line-height: 1.5;
+  }
+  h1, h2, h3 {
+    font-family: var(--font-heading);
+  }
+}
+
+/* Whoever asks their phone for less movement gets none */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

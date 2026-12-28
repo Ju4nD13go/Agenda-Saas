@@ -11,6 +11,7 @@
 - ¿Escribiste mal tu correo al crear la cuenta? El aviso amarillo del panel lo nota ("¿quisiste decir…?") y te deja corregirlo con tu contraseña mientras no esté confirmado. El enlace nuevo llega al correo corregido.
 - Al escribir un correo que parece mal escrito (como `gmial.com` o `hotmail.co`), la app pregunta «¿Quisiste decir…?» y lo arregla con un toque. Nunca bloquea: si tu correo es así, sigues igual. Está al crear la cuenta, al invitar a alguien, al unirse con un enlace de WhatsApp y al corregir el correo.
 - La pantalla de confirmar el correo resalta el dominio, avisa si parece mal escrito y deja corregirlo ahí mismo. Si el enlace ya venció, pides uno nuevo con un toque.
+- La app estrena colores y letras: fondo crema, botones verde azulado y las letras Inter y Plus Jakarta Sans. Los botones y campos son más grandes (44 px), más fáciles de tocar con el dedo, y los bordes de los campos se ven mejor. Cada pantalla recibe el resto del diseño nuevo en las próximas semanas.
 
 ### Seguridad
 
@@ -30,6 +31,7 @@
 - El frontend empieza a usar TypeScript. El código nuevo va en `.ts`/`.tsx`, y las pantallas pasan una por una en su PR de diseño. `npm run typecheck` revisa los tipos.
 - Cliente de la API generado con Orval (`npm run api`) en `src/api/generated/`: una función con tipos por cada endpoint, menos entrar, renovar y salir, que siguen en `services/session.js`. Usa el mismo `axios` de la app, así que la sesión y los errores no cambian, y ninguna función puede mandar el token a otro sitio. CI falla si el cliente no coincide con `openapi.yaml`.
 - Pruebas del frontend con Vitest y Testing Library (`npm run test`), también en CI: las sugerencias de correo, la página a la que se vuelve después de entrar (que nadie pueda mandar a otro sitio), las reglas de contraseña y la renovación de la sesión.
+- Base del diseño nuevo (`docs/design/DESIGN.md`): los colores en `src/index.css`, con una prueba que revisa que se lean bien (WCAG AA) en claro y en oscuro; las fuentes van dentro de la app, sin Google; y los componentes `Button`, `Input`, `Switch`, `StatusBadge`, `Field`, `ChoiceChip` y `KpiCard`. Con `npm run dev` se ven todos en `/dev/ui`; esa página no llega a producción y CI lo revisa.
 
 ## Semana 3: cuentas y equipo (diciembre de 2026)
 

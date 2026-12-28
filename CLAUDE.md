@@ -116,3 +116,9 @@ npm run lint && npm run test && npm run build
 - El acceso sale de `Membership`, pero los correos aún van a `Business.owner` (en el admin ya no se puede cambiar el dueño).
 - Un profesional desactivado en un negocio no puede ser profesional en otro (`Professional.user` es único); sí puede abrir su propio negocio.
 - Confirmar el correo no bloquea el panel (decisión de la beta). Sin confirmarlo, no salen los correos de citas (llevan datos de clientes), no se puede invitar por correo y la contraseña olvidada no se recupera por correo. Un dueño creado desde el admin debe pulsar "Enviarme el correo otra vez".
+
+## Diseño
+
+- La fuente de verdad visual es `docs/design/DESIGN.md` (tokens, componentes, pantallas y plan de integración).
+- Las maquetas aprobadas están en `docs/design/mockups/*.dc.html`: son referencia de diseño, no código para copiar.
+- Antes de crear o cambiar una pantalla, léelo y compárala con su maqueta.

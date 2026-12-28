@@ -115,7 +115,8 @@ Con `DEBUG=True`, la API se puede ver y probar en http://localhost:8000/api/docs
 - Mientras el correo no esté confirmado, quien sepa la contraseña puede cambiarlo desde el panel y dejar al dueño sin recuperar la cuenta por correo. Al correo anterior le llega un aviso (sin el correo nuevo) y Juan sigue `docs/soporte.md`; Agenda no guarda el correo anterior.
 - Bajo una inundación desde miles de IP, la tabla de contadores (`django_cache`) crece en vez de borrar contadores vigentes, y como Django cuenta sus filas en cada escritura, la base se pone lenta hasta que vencen (máximo un día). El log avisa; el freno real es el proxy o WAF por IP (#30). El contador tampoco es atómico: muchas contraseñas equivocadas al mismo tiempo cuentan menos (#30).
 - Producción (#30): faltan HTTPS forzado, HSTS, cookies `Secure` del admin y límite de intentos en su login, y que el backend no arranque sin `RESEND_API_KEY` (si no, los enlaces de contraseña saldrían en los logs).
-- El frontend tiene 5 páginas vacías, y las pantallas siguen en `.jsx` (sin revisión de tipos) hasta su PR de diseño.
+- El frontend tiene 5 páginas vacías, y las pantallas siguen en `.jsx` (sin revisión de tipos) hasta su PR de diseño. Ya tienen los colores y las letras nuevos, pero conservan grises, rojos y azules fijos (`text-gray-600`…) hasta ese PR.
+- El modo oscuro está listo en `index.css` y se ve en `/dev/ui`, pero la app no lo enciende: se enciende, siguiendo el celular, cuando todas las pantallas tengan el diseño nuevo.
 - No hay pantalla para crear el negocio: una cuenta nueva ve "Tu cuenta todavía no está en un negocio" hasta que exista el onboarding.
 - El acceso sale de `Membership`, pero los correos aún van a `Business.owner` (en el admin ya no se puede cambiar el dueño).
 - Un profesional desactivado en un negocio no puede ser profesional en otro (`Professional.user` es único); sí puede abrir su propio negocio.

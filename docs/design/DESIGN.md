@@ -45,8 +45,12 @@
 | `surface` | `#FFFFFF` | Tarjetas, inputs, paneles |
 | `sand` | `#F3EFE8` | Fondos suaves: chips de duración, avisos informativos, tarjeta del link |
 | `border` | `#E7E2D9` | Bordes de tarjetas y separadores |
-| `border-strong` | `#D9D2C6` | Bordes de inputs y botones secundarios |
+| `border-strong` | `#D9D2C6` | Bordes de botones secundarios y chips |
+| `input` | `#968F83` | Bordes de campos y listas, e interruptor apagado (3,2:1 sobre blanco, para ver dónde está el campo) |
 | `grid-line` | `#F1ECE4` | Líneas de la grilla de la agenda |
+
+> **Cambio del 28 dic 2026 (Juan):** los campos usaban `#D9D2C6`, que da 1,5:1 sobre blanco; WCAG pide 3:1 para
+> el borde que muestra dónde está un campo. Por eso existe `input`. Tarjetas y separadores siguen suaves.
 
 ### 2.2 Estados de una cita
 
@@ -92,11 +96,21 @@ Instalar: `npm i @fontsource-variable/inter @fontsource-variable/plus-jakarta-sa
 
 - **Radio:** 10 px (botones de hora, chips cuadrados) · 12 px (botones, inputs) · 14 px (CTA grande, filas de servicio) · 16 px (tarjetas) · 999 px (pills y badges).
 - **Espaciado:** múltiplos de 4. Entre tarjetas 12–20 px; padding de tarjeta 16–22 px; padding de página 24–32 px (escritorio) y 20 px (celular).
-- **Alturas táctiles:** botón principal 44–48 px (52–54 px el CTA fijo del celular); botones de hora 44 px; nada interactivo por debajo de 40 px.
+- **Alturas táctiles:** botón principal 44–48 px (52–54 px el CTA fijo del celular); botones de hora 44 px; nada interactivo por debajo de 40 px (por eso los chips miden 40 px y no los 38 px de `Servicio.dc.html`, y el `Switch` de 24 px tiene un área invisible de 40 px para tocarlo).
+- **Texto de los campos:** 16 px en el celular y 15 px desde 768 px. Con menos de 16 px, el iPhone acerca la pantalla al tocar el campo.
 - **Sombras:** solo en el toast de reserva nueva (`0 6px 20px rgba(27,26,23,.08)`) y el botón flotante.
 - **Movimiento:** check de confirmación con "pop" de 420 ms; transiciones de 150–200 ms. Todo se desactiva con `prefers-reduced-motion`.
 
 ### 2.7 `index.css` listo para pegar
+
+> **Ya aplicado (PR `design-tokens`, 28 dic 2026).** Desde ahí manda `frontend/src/index.css`, y
+> `src/styles/contrast.test.ts` comprueba que sus colores cumplan WCAG AA en claro y en oscuro. Además de este
+> bloque, ese archivo tiene `--input` (ver 2.1), `--border-strong`, `--primary-hover`, `--error` (texto de error) y,
+> por estado, `--status-*-bg` y `--status-*-fg` (los fondos y textos de la tabla 2.2, también en oscuro).
+> Se ve todo en `http://localhost:5173/dev/ui` con `npm run dev`.
+>
+> **Modo oscuro:** queda listo y probado, pero la app no lo enciende hasta que todas las pantallas tengan el
+> diseño nuevo (decisión de Juan del 28 dic). Entonces seguirá el modo del celular.
 
 Reemplaza los bloques `:root` y `.dark` actuales de `frontend/src/index.css`. Conserva `@theme inline` y agrega `--font-heading` como se muestra.
 
@@ -142,7 +156,7 @@ Reemplaza los bloques `:root` y `.dark` actuales de `frontend/src/index.css`. Co
   --accent-foreground: #0A4F49;
   --destructive: #C2452A;
   --border: #E7E2D9;
-  --input: #D9D2C6;
+  --input: #968F83; /* era #D9D2C6: ver 2.1 */
   --ring: #0E6B63;
   --joy: #E8603C;
   --sand: #F3EFE8;
@@ -185,7 +199,7 @@ Reemplaza los bloques `:root` y `.dark` actuales de `frontend/src/index.css`. Co
   --accent-foreground: #BFE6DF;
   --destructive: #E46A4F;
   --border: #34302A;
-  --input: #403B34;
+  --input: #746D62; /* era #403B34: ver 2.1 */
   --ring: #3FB3A5;
   --joy: #F07A57;
   --sand: #26231F;
@@ -219,9 +233,9 @@ Crea o ajusta estos componentes en `frontend/src/components/` (en TypeScript si 
 | `NowLine` | Agenda día, semana, celular | Línea coral de 2 px con punto de 10 px; se mueve cada minuto. Solo en el día de hoy. |
 | `TimeSlotButton` | Reserva paso 2 | 44 px de alto, en grilla de 4 columnas. Seleccionado: borde de 2 px `--brand` y fondo tintado (`aria-pressed`). |
 | `DayPicker` | Reserva paso 2, celular | Tarjetas de 64 px (día abreviado + número). Hoy y seleccionado: fondo sólido. Día cerrado: borde punteado, número tachado y `disabled`. |
-| `ChoiceChip` | Profesional, duración, categoría | Pill o chip con avatar opcional; seleccionado con borde de 2 px. |
-| `Switch` (shadcn) | Servicios, horario, avisos | 44×24 px, encendido en primary, `role="switch"` con `aria-label` descriptivo. |
-| `Field` | Formularios | Etiqueta arriba (13 px semibold), input de 44–48 px, ayuda debajo (12 px muted), error en `#9A3416` con icono. react-hook-form + zod. |
+| `ChoiceChip` | Profesional, duración, categoría | Pill o chip de 40 px con avatar opcional; seleccionado con borde de 2 px. |
+| `Switch` (shadcn) | Servicios, horario, avisos | 44×24 px, encendido en primary, `role="switch"` con `aria-label` descriptivo (TypeScript lo exige). Al lado, el estado también en palabras: "Visible" / "Oculto: no aparece en tu página". |
+| `Field` | Formularios | Etiqueta arriba (13 px semibold), input de 44–48 px, ayuda debajo (13 px muted), error de 14 px en `#9A3416` con icono, que el lector de pantalla anuncia al aparecer. El error dice qué pasó y cómo arreglarlo, con un ejemplo: "Te faltan 4 números. El celular tiene 10, como 300 123 4567." react-hook-form + zod. *(28 dic: ayuda y error suben de 12 y 13 px para leerse mejor en el celular.)* |
 | `KpiCard` | Agenda, reportes | Etiqueta de 13 px, cifra de 26–28 px en Plus Jakarta 800 y una nota de contexto opcional (verde si es buena noticia). |
 | `ServiceRow` | Servicios | Nombre + descripción, chip de duración, precio alineado a la derecha, avatares de quién lo hace, `Switch` de visibilidad y botón de editar. Inactivo: textos en muted. |
 | `ProfessionalCard` | Equipo | Avatar de 48 px, nombre, rol, badge "Activo", resumen de horario y número de servicios, botones "Horario" y "Servicios". |

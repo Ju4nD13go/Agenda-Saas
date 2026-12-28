@@ -24,5 +24,7 @@ export default defineConfig({
     setupFiles: './src/test/setup.ts',
     // Node 25 has its own localStorage, which hides the page's one: use the page's
     execArgv: ['--no-experimental-webstorage'],
+    // Vitest empties CSS files; src/styles/contrast.test.ts needs the real colors of index.css
+    css: { include: [/src\/index\.css/] },
   },
 })

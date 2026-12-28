@@ -103,6 +103,12 @@ jobs:
       - run: npm run typecheck
       - run: npm run test
       - run: npm run build
+      - name: The design page (/dev/ui) is not in the production build
+        run: |
+          if grep -rl "data-dev-ui-page" dist/; then
+            echo "::error::/dev/ui ended up in the build. Keep it behind import.meta.env.DEV in src/App.jsx"
+            exit 1
+          fi
       - name: The API client is up to date with backend/openapi.yaml
         run: |
           npm run api

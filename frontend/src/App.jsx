@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClient } from './lib/queryClient'
@@ -27,6 +27,10 @@ import BookingPage from './pages/public/BookingPage'
 import { useMe } from './hooks/useMe'
 import InvitationPage from './pages/public/InvitationPage'
 import { nextPage } from './lib/next'
+
+// /dev/ui shows the design's base pieces. Only with npm run dev: in the build,
+// import.meta.env.DEV is false, so this page and its code are left out.
+const UiPage = import.meta.env.DEV ? lazy(() => import('./pages/dev/UiPage')) : null
 
 
 function SessionGate({ children }) {
@@ -96,6 +100,10 @@ export default function App() {
             <Route path="reports" element={<OwnerRoute><ReportsPage /></OwnerRoute>} />
             <Route path="settings" element={<OwnerRoute><SettingsPage /></OwnerRoute>} />
           </Route>
+
+          {UiPage && (
+            <Route path="/dev/ui" element={<Suspense fallback={null}><UiPage /></Suspense>} />
+          )}
 
           {/* Redireccion raiz */}
           <Route path="/" element={<Navigate to="/dashboard" />} />

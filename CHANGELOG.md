@@ -12,6 +12,11 @@
 - Al escribir un correo que parece mal escrito (como `gmial.com` o `hotmail.co`), la app pregunta «¿Quisiste decir…?» y lo arregla con un toque. Nunca bloquea: si tu correo es así, sigues igual. Está al crear la cuenta, al invitar a alguien, al unirse con un enlace de WhatsApp y al corregir el correo.
 - La pantalla de confirmar el correo resalta el dominio, avisa si parece mal escrito y deja corregirlo ahí mismo. Si el enlace ya venció, pides uno nuevo con un toque.
 - La app estrena colores y letras: fondo crema, botones verde azulado y las letras Inter y Plus Jakarta Sans. Los botones y campos son más grandes (44 px), más fáciles de tocar con el dedo, y los bordes de los campos se ven mejor. Cada pantalla recibe el resto del diseño nuevo en las próximas semanas.
+- Menú nuevo en el panel. En el computador queda a la izquierda; en el celular, abajo, con las 5 secciones siempre a la mano. Ya no hay que abrir un menú escondido.
+- Dos secciones cambian de nombre: «Profesionales» ahora es **Equipo** y «Configuración» ahora es **Ajustes**. Las direcciones también quedan en español (`/dashboard/equipo`…); si guardaste una de las viejas, te lleva a la nueva.
+- Tu link de reservas siempre a la mano. En el computador, abajo del menú, con «Copiar» y «Ver QR». En el celular, el botón «Compartir» de arriba abre WhatsApp, Instagram y las demás apps para mandarlo.
+- El código QR de tu página se puede descargar como imagen, para imprimirlo o ponerlo en tu local.
+- «Cerrar sesión» ahora está en el menú de tu cuenta. En el computador lo abres tocando la tarjeta de tu negocio; en el celular, el círculo con tus iniciales.
 
 ### Seguridad
 
@@ -32,6 +37,7 @@
 - Cliente de la API generado con Orval (`npm run api`) en `src/api/generated/`: una función con tipos por cada endpoint, menos entrar, renovar y salir, que siguen en `services/session.js`. Usa el mismo `axios` de la app, así que la sesión y los errores no cambian, y ninguna función puede mandar el token a otro sitio. CI falla si el cliente no coincide con `openapi.yaml`.
 - Pruebas del frontend con Vitest y Testing Library (`npm run test`), también en CI: las sugerencias de correo, la página a la que se vuelve después de entrar (que nadie pueda mandar a otro sitio), las reglas de contraseña y la renovación de la sesión.
 - Base del diseño nuevo (`docs/design/DESIGN.md`): los colores en `src/index.css`, con una prueba que revisa que se lean bien (WCAG AA) en claro y en oscuro; las fuentes van dentro de la app, sin Google; y los componentes `Button`, `Input`, `Switch`, `StatusBadge`, `Field`, `ChoiceChip` y `KpiCard`. Con `npm run dev` se ven todos en `/dev/ui`; esa página no llega a producción y CI lo revisa.
+- El marco del panel (`AppShell`, PR 2 de diseño): `AppSidebar`, `MobileTopBar`, `MobileTabBar` y el menú de la cuenta, más `PageHeader` y `EmptyState` para todas las secciones. Las rutas del panel viven en `pages/dashboard/DashboardRoutes.tsx`. El link de reservas se arma solo en `lib/bookingLink.ts`, con la dirección pública `VITE_PUBLIC_URL` (nueva, en `frontend/.env.example`), y el QR usa `qrcode.react`.
 
 ## Semana 3: cuentas y equipo (diciembre de 2026)
 

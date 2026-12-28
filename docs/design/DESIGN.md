@@ -247,9 +247,12 @@ Crea o ajusta estos componentes en `frontend/src/components/` (en TypeScript si 
 | `Stepper` | Onboarding | 3 pasos numerados con check en los completados y `aria-current="step"`. |
 | `StickyCTA` | Reserva pública | Pie fijo blanco con borde superior; botón `xl` en `--brand` que resume la selección ("Continuar · mar 22 dic, 10:30 a. m.") y una nota de 12 px debajo. |
 | `NewBookingToast` | Panel (escritorio y celular) | Tarjeta blanca con sombra suave, icono coral de check y "Nueva reserva por tu link · Andrés · Corte + barba · 10:30 a. m.". `role="status"`. |
-| `AppSidebar` | Panel escritorio | 232 px: logo, tarjeta del negocio, 5 ítems (Agenda, Servicios, Equipo, Reportes, Ajustes) y abajo la tarjeta "Tu link de reservas" con Copiar y Ver QR. |
-| `MobileTabBar` | Panel celular (< 768 px) | 5 pestañas con icono y texto de 11,5 px y un botón flotante "+" de 60 px para nueva cita. |
+| `AppSidebar` | Panel escritorio | 232 px: logo, tarjeta del negocio, 5 ítems (Agenda, Servicios, Equipo, Reportes, Ajustes) y abajo la tarjeta "Tu link de reservas" con Copiar y Ver QR. *(Ya aplicado. La tarjeta del negocio abre el menú de la cuenta: tu nombre, tu correo y «Cerrar sesión». El profesional ve solo «Mi agenda» y también la tarjeta del link, porque el link es público.)* |
+| `MobileTabBar` | Panel celular (< 768 px) | 5 pestañas con icono y texto de 11,5 px y un botón flotante "+" de 60 px para nueva cita. *(Ya aplicado, menos el "+", que llega con la Agenda en la PR 6. Cada pestaña mide 44 px o más y la activa lleva además una pastilla detrás del icono, para no depender solo del color. El profesional no tiene barra: con una sola pestaña no sirve.)* |
+| `MobileTopBar` | Panel celular (< 768 px) | Nombre del negocio (el logo de la app solo si todavía no hay negocio, para que el nombre quepa), «Compartir» de 44 px (abre el menú de compartir del celular con el link y, si no existe, lo copia) y un círculo con tus iniciales que abre el menú de la cuenta: «Tu cuenta», tu nombre, tu correo, «Ver el QR de tu página» y, aparte, «Cerrar sesión». *(28 dic: decisión de Juan; la maqueta no tenía dónde cerrar sesión.)* |
+| `QrDialog` | Panel, Ajustes | El QR del link (siempre oscuro sobre blanco, para que la cámara lo lea), una frase de para qué sirve, el link para copiar y «Descargar imagen» (PNG de 1216 px). |
 | `EmptyState` | Listas vacías | Icono, una frase que explica y un botón con la acción ("Agrega tu primer servicio"). |
+| `PageHeader` | Todas las secciones | Título en Plus Jakarta 800 (22 px en celular, 28 px en escritorio), una frase de para qué sirve la sección y sus botones principales a la derecha. |
 
 ---
 

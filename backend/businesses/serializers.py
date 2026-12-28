@@ -1,5 +1,6 @@
 from django.db import transaction
 from django.utils.text import slugify
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from .models import Business, Invitation, Membership, Professional, Service
@@ -98,7 +99,7 @@ class ProfessionalSerializer(serializers.ModelSerializer):
                 is_active=True
             )
 
-    def get_full_name(self, obj):
+    def get_full_name(self, obj) -> str:
         return obj.user.get_full_name() or obj.user.email
 
 
@@ -112,6 +113,7 @@ class PublicProfessionalSerializer(serializers.ModelSerializer):
         model = Professional
         fields = ('id', 'full_name', 'bio', 'photo_url', 'services')
 
+    @extend_schema_field(ServiceSerializer(many=True))
     def get_services(self, obj):
         # Filtered in Python so the view's prefetch is reused
         bookable = [
@@ -121,7 +123,7 @@ class PublicProfessionalSerializer(serializers.ModelSerializer):
         ]
         return ServiceSerializer(bookable, many=True).data
 
-    def get_full_name(self, obj):
+    def get_full_name(self, obj) -> str:
         return obj.user.get_full_name() or 'Profesional'
 
 
@@ -171,3 +173,45 @@ class InvitationSerializer(serializers.ModelSerializer):
             self.fields['service_ids'].child_relation.queryset = business.services.filter(
                 is_active=True
             )
+
+
+# --- Only to describe the API (openapi.yaml): these views build their answers by hand -------
+
+
+class SentInvitationSerializer(InvitationSerializer):
+    """An invitation just created or sent again. The link is shown this once, never stored."""
+
+    link = serializers.CharField(read_only=True)
+
+    class Meta(InvitationSerializer.Meta):
+        fields = (*InvitationSerializer.Meta.fields, 'link')
+
+
+class AddProfessionalSerializer(serializers.Serializer):
+    """Only the owner ("Yo también atiendo") or someone who was on the team before."""
+
+    email = serializers.EmailField()
+    bio = serializers.CharField(required=False, allow_blank=True)
+    photo_url = serializers.CharField(required=False, allow_blank=True)
+    service_ids = serializers.ListField(child=serializers.IntegerField(), required=False)
+
+
+class InvitationPageSerializer(serializers.Serializer):
+    """What the invited person sees. invited_by is a first name, never an email (rule 7)."""
+
+    business_name = serializers.CharField()
+    invited_by = serializers.CharField()
+    name = serializers.CharField(allow_blank=True)
+    email = serializers.EmailField(
+        allow_null=True, help_text='None: an open link, the person writes their own.'
+    )
+    has_account = serializers.BooleanField()
+
+
+class InvitationAcceptSerializer(serializers.Serializer):
+    """With a session, nothing: the account joins. Without one, the new account's details."""
+
+    first_name = serializers.CharField(required=False, help_text='Needed without a session.')
+    last_name = serializers.CharField(required=False, allow_blank=True)
+    email = serializers.EmailField(required=False, help_text='Only with an open link.')
+    password = serializers.CharField(required=False, help_text='Needed without a session.')

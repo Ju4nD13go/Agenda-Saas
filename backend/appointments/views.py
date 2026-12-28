@@ -4,21 +4,28 @@ from zoneinfo import ZoneInfo
 
 from django.db import IntegrityError, transaction
 from django.utils import timezone
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
 from businesses.models import Business, Professional, Service
+from core.openapi import MessageSerializer
 from core.tenancy import agenda_of, business_view, professionals_of
 from core.throttles import PerIPThrottle
 from notifications.tasks import send_booking_confirmation
 
 from .models import Appointment, Schedule
 from .serializers import (
+    AppointmentChangeSerializer,
     AppointmentSerializer,
+    BookingPageSerializer,
     BookingRequestSerializer,
+    FreeSlotsSerializer,
     PanelBookingRequestSerializer,
+    ReportSerializer,
     ScheduleSerializer,
     TimeBlockSerializer,
 )
@@ -50,6 +57,10 @@ def notify_owner(appointment):
 BAD_DATE = 'Revisa la fecha: debe tener el formato AAAA-MM-DD, por ejemplo 2027-01-15.'
 
 
+def date_param(name, description, required=False):
+    return OpenApiParameter(name, OpenApiTypes.DATE, required=required, description=description)
+
+
 def is_date(value):
     try:
         datetime.strptime(value, '%Y-%m-%d')
@@ -79,6 +90,8 @@ def read_booking(request, business, serializer_class):
     return serializer.validated_data, None
 
 
+@extend_schema(methods=['GET'], responses=ScheduleSerializer(many=True))
+@extend_schema(methods=['POST'], request=ScheduleSerializer, responses={201: ScheduleSerializer})
 @api_view(['GET', 'POST'])
 @permission_classes([IsAuthenticated])
 @business_view(staff_can=('GET',))
@@ -101,6 +114,10 @@ def schedules(request, professional_id):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
+@extend_schema(
+    methods=['PUT'], request=ScheduleSerializer(partial=True), responses=ScheduleSerializer
+)
+@extend_schema(methods=['DELETE'], responses={200: MessageSerializer})
 @api_view(['PUT', 'DELETE'])
 @permission_classes([IsAuthenticated])
 @business_view()
@@ -123,6 +140,8 @@ def schedule_detail(request, professional_id, pk):
         return Response({'message': 'Horario eliminado'}, status=status.HTTP_200_OK)
 
 
+@extend_schema(methods=['GET'], responses=TimeBlockSerializer(many=True))
+@extend_schema(methods=['POST'], request=TimeBlockSerializer, responses={201: TimeBlockSerializer})
 @api_view(['GET', 'POST'])
 @permission_classes([IsAuthenticated])
 @business_view(staff_can=('GET', 'POST'))
@@ -145,6 +164,10 @@ def time_blocks(request, professional_id):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
+@extend_schema(
+    parameters=[date_param('date', 'The day to book, in the business time zone.', True)],
+    responses=FreeSlotsSerializer,
+)
 @api_view(['GET'])
 @permission_classes([AllowAny])
 @throttle_classes([PublicViewThrottle])
@@ -196,6 +219,7 @@ def available_slots(request, business_slug, professional_id, service_id):
     )
 
 
+@extend_schema(responses=BookingPageSerializer)
 @api_view(['GET'])
 @permission_classes([AllowAny])
 @throttle_classes([PublicViewThrottle])
@@ -205,25 +229,20 @@ def public_business(request, business_slug):
     except Business.DoesNotExist:
         return Response({'error': 'Negocio no encontrado'}, status=status.HTTP_404_NOT_FOUND)
 
-    from businesses.serializers import (
-        BusinessSerializer,
-        PublicProfessionalSerializer,
-        ServiceSerializer,
-    )
-
-    data = {
-        'business': BusinessSerializer(business).data,
-        'services': ServiceSerializer(business.services.filter(is_active=True), many=True).data,
-        'professionals': PublicProfessionalSerializer(
-            business.professionals.filter(is_active=True)
+    # The same serializer that describes this answer in openapi.yaml, so the two never drift
+    page = BookingPageSerializer(
+        {
+            'business': business,
+            'services': business.services.filter(is_active=True),
+            'professionals': business.professionals.filter(is_active=True)
             .select_related('user')
             .prefetch_related('services'),
-            many=True,
-        ).data,
-    }
-    return Response(data)
+        }
+    )
+    return Response(page.data)
 
 
+@extend_schema(request=BookingRequestSerializer, responses={201: AppointmentSerializer})
 @api_view(['POST'])
 @permission_classes([AllowAny])
 @throttle_classes([BookingThrottle])
@@ -263,6 +282,13 @@ def create_appointment(request, business_slug):
     return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
+@extend_schema(
+    parameters=[
+        date_param('date', 'Only this day.'),
+        OpenApiParameter('status', enum=[key for key, _ in Appointment.STATUS_CHOICES]),
+    ],
+    responses=AppointmentSerializer(many=True),
+)
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 @business_view(staff_can=('GET',))
@@ -285,6 +311,7 @@ def appointment_list(request):
     return Response(serializer.data)
 
 
+@extend_schema(request=AppointmentChangeSerializer, responses=AppointmentSerializer)
 @api_view(['GET', 'PUT'])
 @permission_classes([IsAuthenticated])
 @business_view(staff_can=('GET', 'PUT'))
@@ -326,6 +353,7 @@ def appointment_detail(request, pk):
         return Response(serializer.data)
 
 
+@extend_schema(request=PanelBookingRequestSerializer, responses={201: AppointmentSerializer})
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 @business_view(staff_can=('POST',))
@@ -363,6 +391,13 @@ def manual_appointment(request):
     return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
+@extend_schema(
+    parameters=[
+        date_param('date_from', 'From this day.'),
+        date_param('date_to', 'Until this day.'),
+    ],
+    responses=ReportSerializer,
+)
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 @business_view()

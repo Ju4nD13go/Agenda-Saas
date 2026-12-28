@@ -1,7 +1,14 @@
 import re
 from datetime import datetime
 
+from drf_spectacular.utils import extend_schema_serializer
 from rest_framework import serializers
+
+from businesses.serializers import (
+    BusinessSerializer,
+    PublicProfessionalSerializer,
+    ServiceSerializer,
+)
 
 from .models import Appointment, Schedule, TimeBlock
 
@@ -49,6 +56,7 @@ def ten_digits(value):
     return digits
 
 
+@extend_schema_serializer(component_name='Booking')
 class BookingRequestSerializer(serializers.Serializer):
     """What a client sends to book (issue #28): every wrong value is a 400 with a plain message,
     never a 500. The booking rules themselves live in services/availability.py."""
@@ -80,6 +88,7 @@ class BookingRequestSerializer(serializers.Serializer):
         return ten_digits(value)
 
 
+@extend_schema_serializer(component_name='PanelBooking')
 class PanelBookingRequestSerializer(BookingRequestSerializer):
     """The owner's manual appointment: the same checks, plus a note only the team sees."""
 
@@ -133,3 +142,59 @@ class AppointmentSerializer(serializers.ModelSerializer):
             'created_at',
         )
         read_only_fields = ('end_datetime', 'duration_minutes', 'price', 'created_at')
+
+
+# --- Only to describe the API (openapi.yaml): these views build their answers by hand -------
+
+
+class BookingPageSerializer(serializers.Serializer):
+    """The public booking page: the team by name only, never their email or phone (rule 7)."""
+
+    business = BusinessSerializer()
+    services = ServiceSerializer(many=True)
+    professionals = PublicProfessionalSerializer(many=True)
+
+
+class FreeSlotsSerializer(serializers.Serializer):
+    date = serializers.DateField()
+    slots = serializers.ListField(
+        child=serializers.CharField(), help_text='"HH:MM", in the business time zone.'
+    )
+
+
+class AppointmentChangeSerializer(serializers.Serializer):
+    status = serializers.ChoiceField(choices=Appointment.STATUS_CHOICES, required=False)
+    notes = serializers.CharField(required=False, allow_blank=True)
+
+
+class ReportSummarySerializer(serializers.Serializer):
+    total = serializers.IntegerField()
+    completed = serializers.IntegerField()
+    cancelled = serializers.IntegerField()
+    no_show = serializers.IntegerField()
+    confirmed = serializers.IntegerField()
+    no_show_rate = serializers.FloatField(help_text='Percent, one decimal.')
+    completion_rate = serializers.FloatField(help_text='Percent, one decimal.')
+
+
+class ReportRevenueSerializer(serializers.Serializer):
+    total = serializers.FloatField(help_text='Completed appointments, at the price they had.')
+    currency = serializers.CharField()
+
+
+class TopServiceSerializer(serializers.Serializer):
+    service__name = serializers.CharField()
+    total = serializers.IntegerField()
+
+
+class TopProfessionalSerializer(serializers.Serializer):
+    professional__user__first_name = serializers.CharField()
+    professional__user__last_name = serializers.CharField()
+    total = serializers.IntegerField()
+
+
+class ReportSerializer(serializers.Serializer):
+    summary = ReportSummarySerializer()
+    revenue = ReportRevenueSerializer()
+    top_services = TopServiceSerializer(many=True)
+    top_professionals = TopProfessionalSerializer(many=True)

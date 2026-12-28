@@ -1,5 +1,6 @@
 from django.db import IntegrityError, transaction
 from django.views.decorators.cache import never_cache
+from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.decorators import (
     api_view,
@@ -13,12 +14,13 @@ from rest_framework.response import Response
 from rest_framework.throttling import SimpleRateThrottle
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from core.openapi import ApiErrorSerializer, MessageSerializer
 from core.parsers import JSONParser
 from core.tenancy import business_view, membership_of
 from core.throttles import PerIPThrottle
 from users.emails import queue_verification
 from users.models import User
-from users.serializers import RegisterSerializer
+from users.serializers import RegisterSerializer, SessionSerializer
 from users.session import set_refresh_cookie
 from users.views import RegisterThrottle
 
@@ -26,15 +28,20 @@ from . import invitations as invites
 from .models import Membership, Professional, Service
 from .serializers import (
     NAME_NEEDED,
+    AddProfessionalSerializer,
     BusinessSerializer,
+    InvitationAcceptSerializer,
+    InvitationPageSerializer,
     InvitationSerializer,
     ProfessionalSerializer,
+    SentInvitationSerializer,
     ServiceSerializer,
 )
 
 ALREADY_IN_A_BUSINESS = 'Ya perteneces a un negocio.'
 
 
+@extend_schema(request=BusinessSerializer, responses={201: BusinessSerializer})
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def create_business(request):
@@ -59,6 +66,7 @@ def create_business(request):
     return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
+@extend_schema(request=BusinessSerializer(partial=True), responses=BusinessSerializer)
 @api_view(['GET', 'PUT'])
 @permission_classes([IsAuthenticated])
 @business_view(staff_can=('GET',))
@@ -77,6 +85,8 @@ def my_business(request):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
+@extend_schema(methods=['GET'], responses=ServiceSerializer(many=True))
+@extend_schema(methods=['POST'], request=ServiceSerializer, responses={201: ServiceSerializer})
 @api_view(['GET', 'POST'])
 @permission_classes([IsAuthenticated])
 @business_view(staff_can=('GET',))
@@ -96,6 +106,10 @@ def services(request):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
+@extend_schema(
+    methods=['PUT'], request=ServiceSerializer(partial=True), responses=ServiceSerializer
+)
+@extend_schema(methods=['DELETE'], responses={200: MessageSerializer})  # deactivated, kept
 @api_view(['PUT', 'DELETE'])
 @permission_classes([IsAuthenticated])
 @business_view()
@@ -118,6 +132,12 @@ def service_detail(request, pk):
         return Response({'message': 'Servicio desactivado'}, status=status.HTTP_200_OK)
 
 
+@extend_schema(methods=['GET'], responses=ProfessionalSerializer(many=True))
+@extend_schema(
+    methods=['POST'],
+    request=AddProfessionalSerializer,
+    responses={200: ProfessionalSerializer, 201: ProfessionalSerializer},  # 200: came back
+)
 @api_view(['GET', 'POST'])
 @permission_classes([IsAuthenticated])
 @business_view()
@@ -214,6 +234,10 @@ def add_professional(request, business):
     return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
+@extend_schema(
+    methods=['PUT'], request=ProfessionalSerializer(partial=True), responses=ProfessionalSerializer
+)
+@extend_schema(methods=['DELETE'], responses={200: MessageSerializer})  # deactivated, kept
 @api_view(['PUT', 'DELETE'])
 @permission_classes([IsAuthenticated])
 @business_view()
@@ -264,6 +288,10 @@ RESEND_CONFIRM_YOURS_FIRST = (
 )
 
 
+@extend_schema(methods=['GET'], responses=InvitationSerializer(many=True))
+@extend_schema(
+    methods=['POST'], request=InvitationSerializer, responses={201: SentInvitationSerializer}
+)
 @api_view(['GET', 'POST'])
 @permission_classes([IsAuthenticated])
 @throttle_classes([InvitationSendThrottle])
@@ -308,6 +336,7 @@ def invitations(request):
 ANSWERED = 'Esta invitación ya fue aceptada o cancelada.'
 
 
+@extend_schema(responses={204: None})
 @api_view(['DELETE'])
 @permission_classes([IsAuthenticated])
 @business_view()
@@ -317,6 +346,8 @@ def invitation_detail(request, pk):
     return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+# 400: the owner must confirm their email before sending invitations by email
+@extend_schema(request=None, responses={200: SentInvitationSerializer, 400: ApiErrorSerializer})
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 @throttle_classes([InvitationSendThrottle])
@@ -349,6 +380,7 @@ def invalid_link(token):
 
 
 @never_cache
+@extend_schema(responses=InvitationPageSerializer)
 @api_view(['GET'])
 @permission_classes([AllowAny])
 @throttle_classes([InvitationViewThrottle])
@@ -373,6 +405,14 @@ class LinkUsed(Exception):
 
 
 @never_cache
+@extend_schema(
+    request=InvitationAcceptSerializer,
+    responses={
+        200: MessageSerializer,  # joined with the account that is logged in
+        201: SessionSerializer,  # a new account, already logged in
+        403: ApiErrorSerializer,  # the invitation's email has an account: log in with it
+    },
+)
 @api_view(['POST'])
 @permission_classes([AllowAny])
 @throttle_classes([InvitationAcceptThrottle])

@@ -5,6 +5,8 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from rest_framework import serializers
 
+from businesses.models import Membership
+
 from .models import User
 
 EMAIL_TAKEN = 'Ya hay una cuenta con este correo. Inicia sesión.'
@@ -83,3 +85,43 @@ class ChangeEmailSerializer(serializers.Serializer):
 
     def validate_email(self, value):
         return plain_email(value)
+
+
+# --- Only to describe the API (openapi.yaml): these views build their answers by hand -------
+
+
+class SessionSerializer(serializers.Serializer):
+    """A session: the 15-minute token. The long one travels in an httpOnly cookie."""
+
+    access = serializers.CharField()
+
+
+class SignedUpSerializer(serializers.Serializer):
+    message = serializers.CharField()
+    email = serializers.EmailField()
+
+
+class MeSerializer(serializers.Serializer):
+    """Who is logged in and what they can do, so the panel shows the right menu."""
+
+    email = serializers.EmailField()
+    full_name = serializers.CharField()
+    email_verified = serializers.BooleanField()
+    role = serializers.ChoiceField(choices=Membership.ROLE_CHOICES, allow_null=True)
+    business_name = serializers.CharField(allow_null=True)
+    professional_id = serializers.IntegerField(allow_null=True)
+
+
+class PasswordResetSerializer(serializers.Serializer):
+    uid = serializers.CharField()
+    token = serializers.CharField()
+    password = serializers.CharField()
+
+
+class ConfirmEmailSerializer(serializers.Serializer):
+    token = serializers.CharField()
+
+
+class EmailChangedSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    message = serializers.CharField()

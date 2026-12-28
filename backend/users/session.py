@@ -17,6 +17,7 @@ from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
+from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.exceptions import AuthenticationFailed, Throttled
 from rest_framework.permissions import AllowAny
@@ -28,8 +29,11 @@ from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, Ou
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
+from core.openapi import ApiErrorSerializer
 from core.parsers import JSONParser
 from core.throttles import PerEmailThrottle, PerIPThrottle
+
+from .serializers import SessionSerializer
 
 REFRESH_LIFETIME = settings.SIMPLE_JWT['REFRESH_TOKEN_LIFETIME']
 REPLACE_AFTER = dt.timedelta(days=1)
@@ -113,6 +117,12 @@ class LoginView(TokenObtainPairView):
         # No Retry-After: a countdown would tell a stranger when the real person last tried
         raise Throttled(detail=TOO_MANY_LOGINS)
 
+    # The long token goes in the cookie, not in the body
+    @extend_schema(
+        responses={200: SessionSerializer, 401: ApiErrorSerializer},
+        description='Logs in. The 15-minute token comes in the body, the long one in an '
+        'httpOnly cookie. 401: wrong email or password.',
+    )
     def post(self, request, *args, **kwargs):
         try:
             response = super().post(request, *args, **kwargs)
@@ -130,6 +140,11 @@ class SessionView(APIView):
 
 
 class RefreshView(SessionView):
+    @extend_schema(
+        request=None,
+        responses={200: SessionSerializer, 401: ApiErrorSerializer},
+        description='Reads the httpOnly cookie. 401: there is no session, log in again.',
+    )
     def post(self, request):
         raw = request.COOKIES.get(settings.REFRESH_COOKIE_NAME)
         if not raw:
@@ -161,6 +176,7 @@ class RefreshView(SessionView):
 
 
 class LogoutView(SessionView):
+    @extend_schema(request=None, responses={204: None})
     def post(self, request):
         raw = request.COOKIES.get(settings.REFRESH_COOKIE_NAME)
         if raw:

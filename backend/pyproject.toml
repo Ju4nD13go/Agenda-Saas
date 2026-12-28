@@ -14,6 +14,10 @@ dependencies = [
     "tzdata>=2024.1",
     # Background tasks stored in PostgreSQL (Django 6 tasks); no Redis needed
     "django-tasks-db>=0.13.0",
+    # Describes the API (openapi.yaml); the frontend generates its TypeScript client from it
+    "drf-spectacular>=0.30.0",
+    # Swagger UI served by Django itself in development, not from a CDN
+    "drf-spectacular-sidecar>=2026.10.1",
 ]
 
 [dependency-groups]

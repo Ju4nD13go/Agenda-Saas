@@ -4,6 +4,7 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
+from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
 from rest_framework.decorators import (
     api_view,
@@ -15,6 +16,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from core.openapi import MessageSerializer
 from core.parsers import JSONParser
 from core.tenancy import membership_of
 from core.throttles import PerEmailThrottle, PerIPThrottle, PerUserThrottle
@@ -23,7 +25,16 @@ from notifications.services import send_email_changed_notice
 from . import tokens
 from .emails import queue_password_reset, queue_verification
 from .models import User
-from .serializers import ChangeEmailSerializer, RegisterSerializer
+from .serializers import (
+    ChangeEmailSerializer,
+    ConfirmEmailSerializer,
+    EmailChangedSerializer,
+    MeSerializer,
+    PasswordResetSerializer,
+    RegisterSerializer,
+    SessionSerializer,
+    SignedUpSerializer,
+)
 from .session import set_refresh_cookie
 
 
@@ -34,6 +45,7 @@ class RegisterThrottle(PerIPThrottle):
     scope = 'register'
 
 
+@extend_schema(request=RegisterSerializer, responses={201: SignedUpSerializer})
 @api_view(['POST'])
 @permission_classes([AllowAny])
 @throttle_classes([RegisterThrottle])
@@ -49,6 +61,7 @@ def register(request):
     return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
+@extend_schema(responses=MeSerializer)
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def me(request):
@@ -74,7 +87,7 @@ LINK_EXPIRED = 'Este enlace ya no sirve. Pide uno nuevo.'
 LINK_SENT = 'Si hay una cuenta con ese correo, te enviamos un correo con los pasos para entrar.'
 
 
-class EmailField(serializers.Serializer):
+class PasswordForgotSerializer(serializers.Serializer):
     email = serializers.EmailField(
         max_length=254,
         error_messages={
@@ -107,13 +120,16 @@ class PasswordResetThrottle(PerIPThrottle):
 
 
 @never_cache
+@extend_schema(request=PasswordForgotSerializer, responses=MessageSerializer)
 @api_view(['POST'])
 @permission_classes([AllowAny])
 @throttle_classes([PasswordForgotThrottle, PasswordForgotEmailThrottle])
 @parser_classes([JSONParser])
 def password_forgot(request):
     """Same answer whether the account exists or not, so nobody can find out who has one."""
-    serializer = EmailField(data=request.data if isinstance(request.data, dict) else {})
+    serializer = PasswordForgotSerializer(
+        data=request.data if isinstance(request.data, dict) else {}
+    )
     if not serializer.is_valid():
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
     user = User.objects.filter(
@@ -125,6 +141,7 @@ def password_forgot(request):
 
 
 @never_cache
+@extend_schema(request=PasswordResetSerializer, responses=SessionSerializer)
 @api_view(['POST'])
 @permission_classes([AllowAny])
 @throttle_classes([PasswordResetThrottle])
@@ -178,6 +195,7 @@ class ConfirmEmailResendDailyThrottle(PerUserThrottle):
 
 
 @never_cache
+@extend_schema(request=ConfirmEmailSerializer, responses=MessageSerializer)
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 @throttle_classes([ConfirmEmailThrottle])
@@ -208,6 +226,7 @@ def confirm_email(request):
     return Response({'message': '¡Listo! Tu correo está confirmado.'})
 
 
+@extend_schema(request=None, responses=MessageSerializer)
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 @throttle_classes([ConfirmEmailResendThrottle, ConfirmEmailResendDailyThrottle])
@@ -237,6 +256,7 @@ def email_in_use(email):
 
 
 @never_cache
+@extend_schema(request=ChangeEmailSerializer, responses=EmailChangedSerializer)
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 # RegisterThrottle: each change emails a new address, like a sign-up, so they share the limit

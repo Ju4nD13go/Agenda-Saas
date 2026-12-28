@@ -27,6 +27,9 @@
 
 - La API se describe sola en `backend/openapi.yaml` (OpenAPI, con drf-spectacular). Cada endpoint dice qué recibe, qué devuelve y qué errores puede dar. De ese archivo sale el cliente TypeScript del frontend. Una prueba falla si el archivo quedó viejo o si una vista no está descrita.
 - Mientras se desarrolla, la API se puede ver y probar en `/api/docs/`. En producción no se publica.
+- El frontend empieza a usar TypeScript. El código nuevo va en `.ts`/`.tsx`, y las pantallas pasan una por una en su PR de diseño. `npm run typecheck` revisa los tipos.
+- Cliente de la API generado con Orval (`npm run api`) en `src/api/generated/`: una función con tipos por cada endpoint, menos entrar, renovar y salir, que siguen en `services/session.js`. Usa el mismo `axios` de la app, así que la sesión y los errores no cambian, y ninguna función puede mandar el token a otro sitio. CI falla si el cliente no coincide con `openapi.yaml`.
+- Pruebas del frontend con Vitest y Testing Library (`npm run test`), también en CI: las sugerencias de correo, la página a la que se vuelve después de entrar (que nadie pueda mandar a otro sitio), las reglas de contraseña y la renovación de la sesión.
 
 ## Semana 3: cuentas y equipo (diciembre de 2026)
 

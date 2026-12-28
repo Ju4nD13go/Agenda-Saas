@@ -84,13 +84,15 @@ jobs:
         run: uv run coverage report --include='appointments/*' --fail-under=80
 
   frontend:
-    name: Frontend (lint + build)
+    name: Frontend (lint + build) # the branch rules require this exact name; it also runs types and tests
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: frontend
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false # npm ci and the tests run the PR's code: don't leave it the GitHub token
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -98,4 +100,14 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test
       - run: npm run build
+      - name: The API client is up to date with backend/openapi.yaml
+        run: |
+          npm run api
+          if [ -n "$(git status --porcelain -- src/api/generated)" ]; then
+            git status --short -- src/api/generated
+            echo "::error::src/api/generated is out of date. In frontend/, run: npm run api"
+            exit 1
+          fi

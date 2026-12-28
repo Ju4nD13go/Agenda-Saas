@@ -30,7 +30,7 @@ const REAL = new Set([
 ])
 
 // Edits (add, remove, change or swap two letters) that turn a into b
-function distance(a, b) {
+function distance(a: string, b: string): number {
   const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)])
   for (let j = 1; j <= b.length; j++) d[0][j] = j
   for (let i = 1; i <= a.length; i++) {
@@ -47,7 +47,7 @@ function distance(a, b) {
 
 // How far a domain is from a provider. The name (gmail) and the ending (.com) are compared
 // apart, so a real domain with another ending (outlook.de, hotmail.it) is left alone.
-function score(domain, provider) {
+function score(domain: string, provider: string): number {
   const dot = domain.indexOf('.')
   if (dot === -1) return distance(domain, provider) // gmailcom
   const [name, ending] = [domain.slice(0, dot), domain.slice(dot + 1)]
@@ -62,13 +62,13 @@ function score(domain, provider) {
 }
 
 /** The same email with the provider written right, or null if it looks fine. */
-export function suggestEmail(value) {
+export function suggestEmail(value: string | null | undefined): string | null {
   const email = (value ?? '').trim()
   const at = email.lastIndexOf('@')
   if (at < 1) return null
   const domain = email.slice(at + 1).toLowerCase()
   if (domain.length < 4 || REAL.has(domain)) return null
-  let best = null
+  let best: string | null = null
   let bestScore = 3 // at most two mistakes
   for (const provider of PROVIDERS) {
     const s = score(domain, provider)

@@ -3,7 +3,7 @@
 // can't send people somewhere else.
 const ALLOWED = [/^\/invitacion\/[\w-]+$/, /^\/confirmar-correo\/[\w:-]+$/]
 
-export function nextPage(search) {
+export function nextPage(search: string): string {
   const next = new URLSearchParams(search).get('next') ?? ''
   return ALLOWED.some((page) => page.test(next)) ? next : '/dashboard'
 }

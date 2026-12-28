@@ -14,7 +14,18 @@ localStorage.removeItem('refresh_token')
  *         'in' with a session, 'out' without one,
  *         'offline' when the server could not be reached (not the same as logged out).
  */
-const useAuthStore = create((set) => ({
+type SessionStatus = 'idle' | 'checking' | 'in' | 'out' | 'offline'
+
+type AuthState = {
+  accessToken: string | null
+  status: SessionStatus
+  setSession: (accessToken: string) => void
+  clearSession: () => void
+  setOffline: () => void
+  setChecking: () => void
+}
+
+const useAuthStore = create<AuthState>()((set) => ({
   accessToken: null,
   status: 'idle',
   setSession: (accessToken) => set({ accessToken, status: 'in' }),

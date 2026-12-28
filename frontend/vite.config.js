@@ -17,5 +17,12 @@ export default defineConfig({
     proxy: {
       '/api': 'http://127.0.0.1:8000'
     }
-  }
+  },
+  // npm run test: Vitest, with a browser-like page (jsdom) for components
+  test: {
+    environment: 'jsdom',
+    setupFiles: './src/test/setup.ts',
+    // Node 25 has its own localStorage, which hides the page's one: use the page's
+    execArgv: ['--no-experimental-webstorage'],
+  },
 })

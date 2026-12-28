@@ -44,10 +44,9 @@ uv run pytest                              # pruebas backend
 uv run ruff check . && uv run ruff format .
 uv run python manage.py spectacular --file openapi.yaml --validate --fail-on-warn  # describe la API
 cd frontend && npm install && npm run dev  # http://localhost:5173
-npm run lint && npm run test && npm run build
+npm run lint && npm run typecheck && npm run test && npm run build
+npm run api                               # cliente TypeScript desde backend/openapi.yaml
 ```
-
-(El frontend todavía no tiene Vitest: `npm run test` no existe hasta que se configure.)
 
 Con `DEBUG=True`, la API se puede ver y probar en http://localhost:8000/api/docs/. En producción no se publica.
 
@@ -83,7 +82,8 @@ Con `DEBUG=True`, la API se puede ver y probar en http://localhost:8000/api/docs
 - GitFlow: `feature/<nombre>` desde `develop` → PR a `develop` → `main` al cierre de cada semana.
 - Pruebas primero en la lógica de dominio (TDD). Un bug arreglado lleva su prueba de regresión.
 - Componentes de UI: shadcn/ui, mobile-first, accesibles (WCAG AA), modo claro y oscuro.
-- La API se describe en `backend/openapi.yaml`, y de ahí sale el cliente TypeScript del frontend. Cada vista lleva `@extend_schema` (qué recibe y qué devuelve); los errores los agrega `core/openapi.py`. Si cambias una vista o un serializador, regenera el archivo: `core/tests/test_openapi.py` falla si quedó viejo.
+- La API se describe en `backend/openapi.yaml`, y de ahí sale el cliente TypeScript del frontend (`npm run api`). Cada vista lleva `@extend_schema` (qué recibe y qué devuelve); los errores los agrega `core/openapi.py`. Si cambias una vista o un serializador, regenera el archivo: `core/tests/test_openapi.py` falla si quedó viejo.
+- Código nuevo del frontend en TypeScript (`.ts`/`.tsx`); las pantallas `.jsx` pasan a `.tsx` en su PR de diseño. Para llamar a la API usa las funciones de `src/api/generated/`, que pasan por la misma sesión de `services/api.ts` (entrar, renovar y salir no están ahí: siguen en `services/session.js`). Nunca edites esa carpeta a mano: CI falla si no coincide con `openapi.yaml`.
 
 ## Definición de "terminado"
 
@@ -115,7 +115,7 @@ Con `DEBUG=True`, la API se puede ver y probar en http://localhost:8000/api/docs
 - Mientras el correo no esté confirmado, quien sepa la contraseña puede cambiarlo desde el panel y dejar al dueño sin recuperar la cuenta por correo. Al correo anterior le llega un aviso (sin el correo nuevo) y Juan sigue `docs/soporte.md`; Agenda no guarda el correo anterior.
 - Bajo una inundación desde miles de IP, la tabla de contadores (`django_cache`) crece en vez de borrar contadores vigentes, y como Django cuenta sus filas en cada escritura, la base se pone lenta hasta que vencen (máximo un día). El log avisa; el freno real es el proxy o WAF por IP (#30). El contador tampoco es atómico: muchas contraseñas equivocadas al mismo tiempo cuentan menos (#30).
 - Producción (#30): faltan HTTPS forzado, HSTS, cookies `Secure` del admin y límite de intentos en su login, y que el backend no arranque sin `RESEND_API_KEY` (si no, los enlaces de contraseña saldrían en los logs).
-- El frontend no tiene pruebas y tiene 5 páginas vacías.
+- El frontend tiene 5 páginas vacías, y las pantallas siguen en `.jsx` (sin revisión de tipos) hasta su PR de diseño.
 - No hay pantalla para crear el negocio: una cuenta nueva ve "Tu cuenta todavía no está en un negocio" hasta que exista el onboarding.
 - El acceso sale de `Membership`, pero los correos aún van a `Business.owner` (en el admin ya no se puede cambiar el dueño).
 - Un profesional desactivado en un negocio no puede ser profesional en otro (`Professional.user` es único); sí puede abrir su propio negocio.

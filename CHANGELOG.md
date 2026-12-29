@@ -32,6 +32,8 @@
 - Al corregir el correo, al correo anterior le llega un aviso de que cambió, sin mostrar el nuevo. Si no fue el dueño, sabe que debe escribirnos. Los pasos para ese caso están en `docs/soporte.md`.
 - Nuevo comando `manage.py unlock_login <correo>`: desbloquea un correo que tuvo muchos intentos fallidos. Los pasos para ayudar a alguien que no puede entrar están en `docs/soporte.md`.
 - Llenar la caché de los límites de intentos (por ejemplo, abriendo la página pública desde miles de direcciones) ya no borra los contadores de nadie: cuando la tabla se llena, solo se borran los que ya vencieron. Si alguien la inunda, el log del servidor lo avisa. Lo encontró la auditoría del release de la semana 3.
+- Un profesional que se fue de un negocio (por ejemplo, para abrir el suyo) ya no se puede volver a activar en el anterior: su nombre aparecería en esa página de reservas, con citas que nunca vería.
+- La página pública ya no muestra el número interno del negocio (que deja saber cuántos negocios hay) ni sus fechas de creación.
 
 ### Para desarrollo
 
@@ -43,6 +45,11 @@
 - Base del diseño nuevo (`docs/design/DESIGN.md`): los colores en `src/index.css`, con una prueba que revisa que se lean bien (WCAG AA) en claro y en oscuro; las fuentes van dentro de la app, sin Google; y los componentes `Button`, `Input`, `Switch`, `StatusBadge`, `Field`, `ChoiceChip` y `KpiCard`. Con `npm run dev` se ven todos en `/dev/ui`; esa página no llega a producción y CI lo revisa.
 - El marco del panel (`AppShell`, PR 2 de diseño): `AppSidebar`, `MobileTopBar`, `MobileTabBar` y el menú de la cuenta, más `PageHeader` y `EmptyState` para todas las secciones. Las rutas del panel viven en `pages/dashboard/DashboardRoutes.tsx`. El link de reservas se arma solo en `lib/bookingLink.ts`, con la dirección pública `VITE_PUBLIC_URL` (nueva, en `frontend/.env.example`), y el QR usa `qrcode.react`.
 - «Entrar» y «Crear cuenta» en TypeScript (PR 3 de diseño), con react-hook-form y zod, y el marco `components/auth/AuthLayout.tsx` para las demás pantallas de acceso. «Crear cuenta» usa `usersRegisterCreate` del cliente generado. También pasan a TypeScript `PasswordInput`, `PasswordRules`, `EmailSuggestion` y `SessionGate` (antes dentro de `App.jsx`).
+- Crear un negocio (`POST /api/businesses/`) acepta sus primeros servicios (`services`, hasta 20) y si el dueño atiende (`owner_attends`): todo queda creado en una sola transacción, para el onboarding. Si el nombre ya existe, el link queda numerado (`barberia-la-esquina-2`) en vez de dar error 500.
+- `PUT /api/appointments/professionals/{id}/schedules/` guarda la semana completa de un profesional (los días que no van quedan cerrados). La hora de cierre debe ser después de la de apertura, también al cambiar un solo día.
+- El precio de un servicio no puede ser negativo, tampoco desde el admin (restricción en la base de datos).
+- Agregar un día que ya tiene horario, o mover un día encima de otro, explica el problema (400) en vez de dar error 500.
+- El WhatsApp del negocio se guarda con sus 10 dígitos, como el de los clientes (`core/phones.py`), para armar el enlace `wa.me`.
 
 ## Semana 3: cuentas y equipo (diciembre de 2026)
 

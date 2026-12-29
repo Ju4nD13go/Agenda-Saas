@@ -69,3 +69,14 @@ def test_public_page_queries_do_not_grow_with_the_team(django_assert_max_num_que
 
     with django_assert_max_num_queries(5):
         assert public_page(business).status_code == 200
+
+
+def test_public_page_shows_the_business_without_internal_details():
+    """No sequential id (how many businesses exist) nor creation dates."""
+    business = BusinessFactory(phone='3001234567')
+
+    shown = public_page(business).data['business']
+
+    assert shown['name'] == business.name
+    assert shown['phone'] == '3001234567'  # the owner publishes it for clients to write
+    assert not {'id', 'created_at', 'updated_at', 'is_active'} & set(shown)

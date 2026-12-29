@@ -4,8 +4,14 @@
  * Agenda SaaS API
  * OpenAPI spec version: beta
  */
+import type { StarterServiceRequest } from './starterServiceRequest';
 
-export interface BusinessRequest {
+/**
+ * Opening a business. The guided setup also sends its first services and whether the
+ * owner attends clients, so it is all created at once: a phone that loses signal halfway
+ * never leaves half a business behind.
+ */
+export interface NewBusinessRequest {
   /**
      * @minLength 1
      * @maxLength 100
@@ -28,4 +34,7 @@ export interface BusinessRequest {
      */
   currency?: string;
   is_active?: boolean;
+  services?: StarterServiceRequest[];
+  /** The owner attends clients too: they become the first professional. */
+  owner_attends?: boolean;
 }

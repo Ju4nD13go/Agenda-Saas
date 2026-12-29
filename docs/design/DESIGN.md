@@ -288,11 +288,11 @@ Para cada pantalla: maqueta de referencia, ruta, qué muestra, datos y criterios
 - Barra superior: logo, `Stepper` (Tu negocio · Tu horario · Tu link) y "Terminar después".
 - "Hola, {nombre}. ¿Qué tipo de negocio tienes?" + 6 plantillas en grilla de 3 (Barbería, Peluquería, Uñas, Spa y estética, Consultorio, Otro).
 - Tarjeta "Tu negocio" (nombre, ciudad, WhatsApp) y tarjeta "Servicios para empezar" con los servicios de la plantilla y su precio editable en línea.
-- API: `POST /api/businesses/`, `POST /api/businesses/me/services/` (uno por servicio). Las plantillas pueden vivir en el frontend como JSON.
+- API: `POST /api/businesses/` con `services` y `owner_attends`: el negocio, sus servicios y el dueño como profesional se crean en una sola petición (PR 4a), para que una señal débil nunca deje el negocio a medias. Si el nombre ya existe, el link queda numerado (`barberia-la-esquina-2`). Las plantillas viven en el frontend como JSON.
 - Criterios: elegir otra plantilla reemplaza la lista de servicios sugeridos; "Otro" deja la lista vacía con "Agregar otro servicio".
 
 **Paso 2 · Tu horario** — reutiliza `ScheduleEditor` (ver Equipo). Por defecto: lunes a sábado, 9:00 a. m. – 7:00 p. m.
-- API: `POST /api/appointments/professionals/{id}/schedules/` para el dueño como profesional.
+- API: `PUT /api/appointments/professionals/{id}/schedules/` guarda la semana completa (los días que no van quedan cerrados), así guardar dos veces no duplica nada. Lo reusa el editor de horarios de Equipo.
 
 **Paso 3 · Listo** — `mockups/OnboardingListo.dc.html` — ruta `/onboarding/listo`
 - Check coral, "¡Tu página de reservas está lista!", tarjeta con el link y los botones "Copiar link" y "Compartir por WhatsApp" (`https://wa.me/?text=` con el link), "Lo que ya quedó listo" (3 checks con datos reales), "Siguiente paso: Invitar a mi equipo" y botón oscuro "Ir a mi agenda".

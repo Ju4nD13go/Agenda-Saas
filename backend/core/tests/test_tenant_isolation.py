@@ -211,6 +211,11 @@ def test_reading_the_other_business_by_id(url, intruder, victim):
             {'day_of_week': 6, 'start_time': '08:00', 'end_time': '09:00'},
         ),
         (
+            'put',  # the whole week at once
+            '/api/appointments/professionals/{professional}/schedules/',
+            [{'day_of_week': 6, 'start_time': '08:00', 'end_time': '09:00'}],
+        ),
+        (
             'put',
             '/api/appointments/professionals/{professional}/schedules/{schedule}/',
             {'end_time': '23:00'},
@@ -528,6 +533,11 @@ def test_staff_can_update_their_own_appointment(team):
             'post',
             '/api/appointments/professionals/{Pedro}/schedules/',
             {'day_of_week': 6, 'start_time': '08:00', 'end_time': '09:00'},
+        ),
+        (
+            'put',  # the whole week at once: their schedule is the owner's to set
+            '/api/appointments/professionals/{Pedro}/schedules/',
+            [{'day_of_week': 6, 'start_time': '08:00', 'end_time': '09:00'}],
         ),
         (
             'put',

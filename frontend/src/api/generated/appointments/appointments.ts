@@ -86,6 +86,20 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
     },
       options);
     }
+  /**
+ * Replaces the whole week: the days left out are closed.
+ */
+export const appointmentsProfessionalsSchedulesWeekUpdate = (
+    professionalId: number,
+    scheduleRequest: ScheduleRequest[],
+ options?: SecondParameter<typeof http<Schedule[]>>,) => {
+      return http<Schedule[]>(
+      {url: `/appointments/professionals/${encodeURIComponent(String(professionalId))}/schedules/`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: scheduleRequest
+    },
+      options);
+    }
   export const appointmentsProfessionalsSchedulesUpdate = (
     professionalId: number,
     id: number,
@@ -172,6 +186,7 @@ export type AppointmentsPanelUpdateResult = NonNullable<Awaited<ReturnType<typeo
 export type AppointmentsPanelManualCreateResult = NonNullable<Awaited<ReturnType<typeof appointmentsPanelManualCreate>>>
 export type AppointmentsProfessionalsSchedulesListResult = NonNullable<Awaited<ReturnType<typeof appointmentsProfessionalsSchedulesList>>>
 export type AppointmentsProfessionalsSchedulesCreateResult = NonNullable<Awaited<ReturnType<typeof appointmentsProfessionalsSchedulesCreate>>>
+export type AppointmentsProfessionalsSchedulesWeekUpdateResult = NonNullable<Awaited<ReturnType<typeof appointmentsProfessionalsSchedulesWeekUpdate>>>
 export type AppointmentsProfessionalsSchedulesUpdateResult = NonNullable<Awaited<ReturnType<typeof appointmentsProfessionalsSchedulesUpdate>>>
 export type AppointmentsProfessionalsSchedulesDestroyResult = NonNullable<Awaited<ReturnType<typeof appointmentsProfessionalsSchedulesDestroy>>>
 export type AppointmentsProfessionalsTimeBlocksListResult = NonNullable<Awaited<ReturnType<typeof appointmentsProfessionalsTimeBlocksList>>>

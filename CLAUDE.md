@@ -103,7 +103,6 @@ Con `DEBUG=True`, la API se puede ver y probar en http://localhost:8000/api/docs
 ## Deuda conocida (diciembre 2026)
 
 - `backend/.env` ya no está en ninguna rama y la clave se rotó; sigue visible en los PR #1 y #2 hasta que GitHub Support los limpie.
-- Slug de negocio duplicado da 500.
 - Los cambios de estado de una cita todavía no quedan en un registro de auditoría (regla 6); ahora también los hacen los profesionales en sus citas.
 - El cliente final no recibe ninguna notificación.
 - Un correo de nueva cita que falla (Resend caído) queda como `failed` y no se reintenta solo.
@@ -120,7 +119,7 @@ Con `DEBUG=True`, la API se puede ver y probar en http://localhost:8000/api/docs
 - El modo oscuro está listo en `index.css` y se ve en `/dev/ui`, pero la app no lo enciende: se enciende, siguiendo el celular, cuando todas las pantallas tengan el diseño nuevo.
 - No hay pantalla para crear el negocio: una cuenta nueva ve "Tu cuenta todavía no está en un negocio" hasta que exista el onboarding.
 - El acceso sale de `Membership`, pero los correos aún van a `Business.owner` (en el admin ya no se puede cambiar el dueño).
-- Un profesional desactivado en un negocio no puede ser profesional en otro (`Professional.user` es único); sí puede abrir su propio negocio.
+- Un profesional desactivado en un negocio no puede ser profesional en otro (`Professional.user` es único); sí puede abrir su propio negocio, pero sin quedar como profesional: su página no tiene quién atienda hasta que invite a alguien.
 - Confirmar el correo no bloquea el panel (decisión de la beta). Sin confirmarlo, no salen los correos de citas (llevan datos de clientes), no se puede invitar por correo y la contraseña olvidada no se recupera por correo. Un dueño creado desde el admin debe pulsar "Enviarme el correo otra vez".
 
 ## Diseño

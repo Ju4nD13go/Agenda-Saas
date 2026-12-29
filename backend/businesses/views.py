@@ -33,6 +33,7 @@ from .serializers import (
     InvitationAcceptSerializer,
     InvitationPageSerializer,
     InvitationSerializer,
+    NewBusinessSerializer,
     ProfessionalSerializer,
     SentInvitationSerializer,
     ServiceSerializer,
@@ -41,7 +42,7 @@ from .serializers import (
 ALREADY_IN_A_BUSINESS = 'Ya perteneces a un negocio.'
 
 
-@extend_schema(request=BusinessSerializer, responses={201: BusinessSerializer})
+@extend_schema(request=NewBusinessSerializer, responses={201: BusinessSerializer})
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def create_business(request):
@@ -49,7 +50,7 @@ def create_business(request):
     if membership_of(request.user) is not None:
         return Response({'error': ALREADY_IN_A_BUSINESS}, status=status.HTTP_400_BAD_REQUEST)
     inactive = Membership.objects.filter(user=request.user).first()
-    serializer = BusinessSerializer(data=request.data, context={'request': request})
+    serializer = NewBusinessSerializer(data=request.data, context={'request': request})
     if not serializer.is_valid():
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
     try:
@@ -57,13 +58,13 @@ def create_business(request):
             if inactive is not None:
                 # Only the row seen above: never one a parallel request just created
                 Membership.objects.filter(pk=inactive.pk).delete()
-            serializer.save()
+            business = serializer.save()
     except IntegrityError:
         # Two requests at once: the first one created the business
         if membership_of(request.user) is None:
             raise
         return Response({'error': ALREADY_IN_A_BUSINESS}, status=status.HTTP_400_BAD_REQUEST)
-    return Response(serializer.data, status=status.HTTP_201_CREATED)
+    return Response(BusinessSerializer(business).data, status=status.HTTP_201_CREATED)
 
 
 @extend_schema(request=BusinessSerializer(partial=True), responses=BusinessSerializer)
@@ -252,10 +253,18 @@ def professional_detail(request, pk):
         serializer = ProfessionalSerializer(
             professional, data=request.data, partial=True, context={'business': business}
         )
-        if serializer.is_valid():
-            serializer.save()
-            return Response(serializer.data)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        # Someone who left (say, to open their own business) can't be switched back on here:
+        # their name would be on this booking page, with appointments they never see
+        coming_back = serializer.validated_data.get('is_active') and not professional.is_active
+        if (
+            coming_back
+            and not Membership.objects.filter(user=professional.user, business=business).exists()
+        ):
+            return Response({'error': CANNOT_ADD}, status=status.HTTP_400_BAD_REQUEST)
+        serializer.save()
+        return Response(serializer.data)
 
     elif request.method == 'DELETE':
         professional.is_active = False

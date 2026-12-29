@@ -17,6 +17,10 @@
 - Tu link de reservas siempre a la mano. En el computador, abajo del menú, con «Copiar» y «Ver QR». En el celular, el botón «Compartir» de arriba abre WhatsApp, Instagram y las demás apps para mandarlo.
 - El código QR de tu página se puede descargar como imagen, para imprimirlo o ponerlo en tu local.
 - «Cerrar sesión» ahora está en el menú de tu cuenta. En el computador lo abres tocando la tarjeta de tu negocio; en el celular, el círculo con tus iniciales.
+- Pantallas nuevas para entrar y crear la cuenta. Al lado (o debajo, en el celular) cuentan qué hace la app. Crear la cuenta pide solo tu nombre, tu correo y una contraseña.
+- Si algo sale mal al entrar o al crear la cuenta, el mensaje queda escrito en el formulario y dice qué hacer, en vez de desaparecer a los pocos segundos. Si hubo muchos intentos, dice cuánto esperar (una hora).
+- «Mostrar» la contraseña ya no cierra el teclado del celular, y mientras se ve, el celular no le pone mayúscula ni la corrige. Al enviar, se vuelve a ocultar.
+- La pantalla «Cargando…» del arranque y la de «No pudimos conectarnos» tienen el diseño nuevo.
 
 ### Seguridad
 
@@ -38,6 +42,7 @@
 - Pruebas del frontend con Vitest y Testing Library (`npm run test`), también en CI: las sugerencias de correo, la página a la que se vuelve después de entrar (que nadie pueda mandar a otro sitio), las reglas de contraseña y la renovación de la sesión.
 - Base del diseño nuevo (`docs/design/DESIGN.md`): los colores en `src/index.css`, con una prueba que revisa que se lean bien (WCAG AA) en claro y en oscuro; las fuentes van dentro de la app, sin Google; y los componentes `Button`, `Input`, `Switch`, `StatusBadge`, `Field`, `ChoiceChip` y `KpiCard`. Con `npm run dev` se ven todos en `/dev/ui`; esa página no llega a producción y CI lo revisa.
 - El marco del panel (`AppShell`, PR 2 de diseño): `AppSidebar`, `MobileTopBar`, `MobileTabBar` y el menú de la cuenta, más `PageHeader` y `EmptyState` para todas las secciones. Las rutas del panel viven en `pages/dashboard/DashboardRoutes.tsx`. El link de reservas se arma solo en `lib/bookingLink.ts`, con la dirección pública `VITE_PUBLIC_URL` (nueva, en `frontend/.env.example`), y el QR usa `qrcode.react`.
+- «Entrar» y «Crear cuenta» en TypeScript (PR 3 de diseño), con react-hook-form y zod, y el marco `components/auth/AuthLayout.tsx` para las demás pantallas de acceso. «Crear cuenta» usa `usersRegisterCreate` del cliente generado. También pasan a TypeScript `PasswordInput`, `PasswordRules`, `EmailSuggestion` y `SessionGate` (antes dentro de `App.jsx`).
 
 ## Semana 3: cuentas y equipo (diciembre de 2026)
 

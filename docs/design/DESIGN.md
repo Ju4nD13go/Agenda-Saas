@@ -266,11 +266,21 @@ Para cada pantalla: maqueta de referencia, ruta, qué muestra, datos y criterios
 - Dos columnas que se apilan en celular: panel de marca en primary (logo, pill "Beta gratuita", titular, 3 beneficios con check y una tarjeta de ejemplo "Nueva reserva") y formulario (correo, contraseña con "Mostrar", "¿Olvidaste tu contraseña?", botón "Entrar", enlace "Créala gratis").
 - API: `POST /api/auth/token/` (sesión con cookie httpOnly, como ya está implementado).
 - Criterios: un error de credenciales muestra un mensaje genérico (sin revelar si el correo existe); el botón muestra carga; con Enter se envía.
+- Implementado (PR 3, `components/auth/AuthLayout.tsx`):
+  - En el celular el formulario va primero y el panel de marca debajo, sin la tarjeta de ejemplo: quien vuelve a entrar no tiene que bajar.
+  - Los errores quedan escritos encima del botón (`FormProblem`), no en un aviso que desaparece, y dicen qué hacer.
+  - El tercer beneficio dice «Te avisamos por correo de cada reserva nueva.»: los recordatorios al cliente todavía no existen (decisión de Juan, 28 dic 2026).
+  - Desde una invitación no aparece «Créala gratis»: quien viene a unirse a un equipo no debe abrir otro negocio.
 
 **Crear cuenta** — `mockups/Registro.dc.html` — ruta `/register`
 - Mismo panel. Campos: nombre, correo y contraseña (con `PasswordRules` existente: "Mínimo 8 caracteres"), casilla obligatoria "Acepto los términos de uso y la política de tratamiento de datos", botón "Crear mi cuenta" y nota "Gratis durante la beta, sin tarjeta".
 - API: `POST /api/users/register/`. Al terminar va a `/onboarding`.
 - Criterios: no deja enviar sin aceptar los términos; se guarda la versión aceptada de la política ⚠️.
+- Implementado (PR 3), con cambios que decidió Juan (28 dic 2026):
+  - Un solo campo «Tu nombre». La app toma la primera palabra como nombre y el resto como apellido (`lib/names.ts`).
+  - La casilla de términos llega en la semana 6, junto con el aviso de privacidad y la versión guardada.
+  - Al terminar va a `/dashboard`; la PR 4 (onboarding) lo cambia a `/onboarding`.
+  - El subtítulo dice «Solo necesitas tu nombre, tu correo y una contraseña.». La PR 4 vuelve a poner el de la maqueta («En 5 minutos tienes tu página de reservas lista.») cuando sea cierto.
 
 ### 4.2 Configuración guiada (onboarding)
 
@@ -366,6 +376,8 @@ Criterios de la semana 6: reservar toma 3 pasos o menos; Lighthouse móvil ≥ 9
 - WCAG AA: contraste ≥ 4,5:1 en texto (los grises de la sección 2.1 ya cumplen sobre crema y blanco), foco visible con anillo primary de 2 px, todo usable con teclado.
 - Elementos reales: `<button>`, `<a href>`, `<label>` + `<input>`; nada de `onClick` en un `div`. Botones de solo icono con `aria-label`.
 - Selecciones con `aria-pressed`, pasos con `aria-current="step"`, toasts con `role="status"`.
+- Botón de enviar mientras espera («Entrando…»): `aria-disabled`, no `disabled`, y el formulario ignora el segundo envío. Un botón `disabled` pierde el foco y quien usa el teclado vuelve al inicio de la página.
+- Errores de un formulario: los de un campo, debajo del campo; los demás, escritos encima del botón con `FormProblem` (`role="alert"`). No en un toast que desaparece.
 - Puntos de quiebre: < 768 px usa `MobileTabBar` y paneles a pantalla completa; ≥ 768 px usa sidebar; ≥ 1280 px usa los paneles laterales (editar servicio, detalle de cita).
 - Grillas anchas (agenda, tablas) dentro de un contenedor con `overflow-x: auto`.
 

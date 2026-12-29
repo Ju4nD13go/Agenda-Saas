@@ -23,7 +23,7 @@ const schema = z.object({
   first_name: z.string().trim().min(2, 'Escribe tu nombre'),
   last_name: z.string().trim().min(2, 'Escribe tu apellido'),
   password: z.string().refine(meetsPasswordRules, {
-    message: 'Tu contraseña todavía no cumple los criterios',
+    message: 'A tu contraseña le falta algo. Mira la lista de abajo.',
   }),
 })
 

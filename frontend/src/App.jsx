@@ -1,11 +1,10 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClient } from './lib/queryClient'
 import { Toaster } from 'react-hot-toast'
 import useAuthStore from './store/authStore'
-import { startSession } from './services/session'
-import { Button } from './components/ui/button'
+import SessionGate from './components/SessionGate'
 
 // Auth
 import LoginPage from './pages/auth/LoginPage'
@@ -25,32 +24,6 @@ import { nextPage } from './lib/next'
 // /dev/ui shows the design's base pieces. Only with npm run dev: in the build,
 // import.meta.env.DEV is false, so this page and its code are left out.
 const UiPage = import.meta.env.DEV ? lazy(() => import('./pages/dev/UiPage')) : null
-
-
-function SessionGate({ children }) {
-  const status = useAuthStore((state) => state.status)
-  useEffect(() => {
-    if (status === 'idle') startSession()
-  }, [status])
-  if (status === 'idle' || status === 'checking') {
-    return (
-      <div className="min-h-screen flex items-center justify-center text-gray-500" role="status">
-        Cargando...
-      </div>
-    )
-  }
-  if (status === 'offline') {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-4 p-6 text-center">
-        <p className="text-gray-700">
-          No pudimos conectarnos. Revisa tu internet e inténtalo de nuevo.
-        </p>
-        <Button onClick={startSession}>Intentar de nuevo</Button>
-      </div>
-    )
-  }
-  return children
-}
 
 function PrivateRoute({ children }) {
   const status = useAuthStore((state) => state.status)

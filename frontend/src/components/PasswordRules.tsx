@@ -1,18 +1,19 @@
 import { Check, Circle } from 'lucide-react'
 
-import { passwordRules } from '../lib/passwordRules'
+import { passwordRules } from '@/lib/passwordRules'
+import { cn } from '@/lib/utils'
 
 /** The checklist under a new-password field; ticks each rule as the person types. */
-export default function PasswordRules({ id, password }) {
+export default function PasswordRules({ id, password }: { id?: string; password: string }) {
   return (
-    <div id={id} className="space-y-1 text-sm text-gray-600">
+    <div id={id} className="space-y-1 text-[13px] text-muted-foreground">
       <p>Tu contraseña debe cumplir esto:</p>
       <ul className="space-y-1">
         {passwordRules.map(({ label, test }) => {
           const met = test(password)
           const Icon = met ? Check : Circle
           return (
-            <li key={label} className={`flex items-center gap-2 ${met ? 'text-green-700' : ''}`}>
+            <li key={label} className={cn('flex items-center gap-2', met && 'font-medium text-status-completed-fg')}>
               <Icon className="size-4 shrink-0" aria-hidden="true" />
               <span>
                 {label}

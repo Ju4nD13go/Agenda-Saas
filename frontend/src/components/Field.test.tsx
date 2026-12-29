@@ -59,4 +59,19 @@ describe('Field', () => {
     expect(screen.getByLabelText('Correo')).toHaveAttribute('name', 'email')
     expect(screen.getByPlaceholderText('tu@correo.com')).toBe(screen.getByLabelText('Correo'))
   })
+
+  it('can add another explanation, like the rules of a new password, and keeps the error', () => {
+    render(
+      <>
+        <Field label="Contraseña" error="Tu contraseña todavía no cumple los criterios" describedBy="reglas">
+          <Input type="password" />
+        </Field>
+        <p id="reglas">Tiene 8 caracteres o más</p>
+      </>,
+    )
+
+    expect(screen.getByLabelText('Contraseña')).toHaveAccessibleDescription(
+      'Tiene 8 caracteres o más Tu contraseña todavía no cumple los criterios',
+    )
+  })
 })

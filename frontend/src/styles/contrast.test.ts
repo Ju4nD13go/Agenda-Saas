@@ -46,6 +46,9 @@ const TEXT: [string, string][] = [
   ['error', 'card'],
   ['error', 'background'],
   ['status-completed-fg', 'card'], // good news under a number
+  ['status-completed-fg', 'background'], // a password rule that is met
+  ['status-pending-fg', 'background'], // "¿Quisiste decir…?" under an email
+  ['status-pending-fg', 'card'],
   ['sidebar-foreground', 'sidebar'],
   ['sidebar-accent-foreground', 'sidebar-accent'],
   ['brand-foreground', 'brand'], // a business's initials

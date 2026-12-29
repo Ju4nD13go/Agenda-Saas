@@ -12,6 +12,8 @@ type Props = {
   error?: string
   /** Give the id here, not to the field inside */
   id?: string
+  /** The id of something else that explains the field, read after the help (the rules of a password) */
+  describedBy?: string
   className?: string
   /** One field: <Input {...register('phone')} />, a <select>… */
   children: ReactElement
@@ -22,19 +24,19 @@ type Props = {
  * It ties them together (id, aria-describedby, aria-invalid), so a screen reader says
  * the label, the help and the error when the person lands on the field.
  */
-export default function Field({ label, help, error, id, className, children }: Props) {
+export default function Field({ label, help, error, id, describedBy, className, children }: Props) {
   const generated = useId()
   const fieldId = id ?? generated
   const helpId = help ? `${fieldId}-help` : undefined
   const errorId = error ? `${fieldId}-error` : undefined
-  const describedBy = [helpId, errorId].filter(Boolean).join(' ') || undefined
+  const description = [helpId, describedBy, errorId].filter(Boolean).join(' ') || undefined
 
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
       <label htmlFor={fieldId} className="text-[13px] font-semibold text-foreground">
         {label}
       </label>
-      <Slot.Root id={fieldId} aria-describedby={describedBy} aria-invalid={error ? true : undefined}>
+      <Slot.Root id={fieldId} aria-describedby={description} aria-invalid={error ? true : undefined}>
         {children}
       </Slot.Root>
       {help && (

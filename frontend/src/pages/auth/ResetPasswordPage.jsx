@@ -15,7 +15,7 @@ import { Card, CardContent, CardDescription, CardHeader } from '../../components
 
 const schema = z.object({
   password: z.string().refine(meetsPasswordRules, {
-    message: 'Tu contraseña todavía no cumple los criterios',
+    message: 'A tu contraseña le falta algo. Mira la lista de abajo.',
   }),
 })
 

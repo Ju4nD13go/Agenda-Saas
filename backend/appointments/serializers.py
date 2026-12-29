@@ -1,26 +1,21 @@
-import re
 from datetime import datetime
 
 from drf_spectacular.utils import extend_schema_serializer
 from rest_framework import serializers
 
 from businesses.serializers import (
-    BusinessSerializer,
+    PublicBusinessSerializer,
     PublicProfessionalSerializer,
     ServiceSerializer,
 )
+from core.phones import PHONE, ten_digits
 
 from .models import Appointment, Schedule, TimeBlock
 
 BIGGEST_ID = 2**63 - 1  # ids are bigint: a larger number would be a database error
-PHONE = 'Escribe un número de 10 dígitos, como 300 123 4567.'
 PHONE_NEEDED = 'Escribe tu número de celular.'
 NAME_NEEDED = 'Escribe tu nombre.'
 WHEN = 'Elige una hora de la lista.'
-# Spaces, dashes, dots and parentheses people type in phone numbers
-PHONE_DECORATION = re.compile(r'[\s().-]')
-# Colombian numbers have 10 digits: mobiles start with 3, landlines with 60
-COLOMBIAN_NUMBER = re.compile(r'3[0-9]{9}|60[0-9]{8}')  # \d would also take ٣٠٠ or ３００
 
 
 def parse_business_datetime(value, tz):
@@ -42,18 +37,6 @@ def choice(message):
         max_value=BIGGEST_ID,
         error_messages=all_errors(message, 'min_value', 'max_value', 'max_string_length'),
     )
-
-
-def ten_digits(value):
-    """'+57 300-123 4567' -> '3001234567'. Saved this way, a wa.me link is one step away."""
-    digits = PHONE_DECORATION.sub('', value)
-    if digits.startswith('+57'):
-        digits = digits[3:]
-    elif digits.startswith('57') and len(digits) == 12:
-        digits = digits[2:]
-    if not COLOMBIAN_NUMBER.fullmatch(digits):
-        raise serializers.ValidationError(PHONE)
-    return digits
 
 
 @extend_schema_serializer(component_name='Booking')
@@ -103,12 +86,34 @@ class PanelBookingRequestSerializer(BookingRequestSerializer):
     )
 
 
+CLOSES_AFTER_OPENING = 'La hora de cierre debe ser después de la de apertura.'
+DAY_TAKEN = 'Ese día ya tiene horario. Cámbialo en vez de agregar otro.'
+
+
 class ScheduleSerializer(serializers.ModelSerializer):
     day_name = serializers.CharField(source='get_day_of_week_display', read_only=True)
 
     class Meta:
         model = Schedule
         fields = ('id', 'day_of_week', 'day_name', 'start_time', 'end_time', 'is_working')
+
+    def validate(self, attrs):
+        # When one day changes, the hours it doesn't send are the ones it had
+        start = attrs.get('start_time', getattr(self.instance, 'start_time', None))
+        end = attrs.get('end_time', getattr(self.instance, 'end_time', None))
+        working = attrs.get('is_working', getattr(self.instance, 'is_working', True))
+        if working and start is not None and end is not None and end <= start:
+            raise serializers.ValidationError({'end_time': CLOSES_AFTER_OPENING})
+        # Adding or moving one day: it can't land on a day that already has hours. (The
+        # whole-week save replaces every day, so it doesn't pass the professional.)
+        professional = self.context.get('professional')
+        if professional is not None and 'day_of_week' in attrs:
+            others = professional.schedules.filter(day_of_week=attrs['day_of_week'])
+            if self.instance is not None:
+                others = others.exclude(pk=self.instance.pk)
+            if others.exists():
+                raise serializers.ValidationError({'day_of_week': DAY_TAKEN})
+        return attrs
 
 
 class TimeBlockSerializer(serializers.ModelSerializer):
@@ -150,7 +155,7 @@ class AppointmentSerializer(serializers.ModelSerializer):
 class BookingPageSerializer(serializers.Serializer):
     """The public booking page: the team by name only, never their email or phone (rule 7)."""
 
-    business = BusinessSerializer()
+    business = PublicBusinessSerializer()
     services = ServiceSerializer(many=True)
     professionals = PublicProfessionalSerializer(many=True)
 

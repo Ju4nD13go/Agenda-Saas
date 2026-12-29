@@ -245,12 +245,6 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ScheduleRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/ScheduleRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/ScheduleRequest'
         required: true
       security:
       - jwtAuth: []
@@ -260,6 +254,60 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Schedule'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+    put:
+      operationId: appointments_professionals_schedules_week_update
+      description: 'Replaces the whole week: the days left out are closed.'
+      parameters:
+      - in: path
+        name: professional_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - appointments
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/ScheduleRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Schedule'
           description: ''
         '400':
           content:
@@ -813,13 +861,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/BusinessRequest'
+              $ref: '#/components/schemas/NewBusinessRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/BusinessRequest'
+              $ref: '#/components/schemas/NewBusinessRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/BusinessRequest'
+              $ref: '#/components/schemas/NewBusinessRequest'
         required: true
       security:
       - jwtAuth: []
@@ -1805,7 +1853,7 @@ components:
         or phone (rule 7).'
       properties:
         business:
-          $ref: '#/components/schemas/Business'
+          $ref: '#/components/schemas/PublicBusiness'
         services:
           type: array
           items:
@@ -1902,40 +1950,6 @@ components:
       - name
       - slug
       - updated_at
-    BusinessRequest:
-      type: object
-      properties:
-        name:
-          type: string
-          minLength: 1
-          maxLength: 100
-        description:
-          type: string
-        address:
-          type: string
-          maxLength: 255
-        phone:
-          type: string
-          maxLength: 20
-        logo_url:
-          oneOf:
-          - type: string
-            format: uri
-            maxLength: 200
-          - type: string
-            maxLength: 0
-        timezone:
-          type: string
-          minLength: 1
-          maxLength: 50
-        currency:
-          type: string
-          minLength: 1
-          maxLength: 3
-        is_active:
-          type: boolean
-      required:
-      - name
     ChangeEmailRequest:
       type: object
       properties:
@@ -2138,6 +2152,54 @@ components:
           type: string
       required:
       - message
+    NewBusinessRequest:
+      type: object
+      description: |-
+        Opening a business. The guided setup also sends its first services and whether the
+        owner attends clients, so it is all created at once: a phone that loses signal halfway
+        never leaves half a business behind.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+        address:
+          type: string
+          maxLength: 255
+        phone:
+          type: string
+          maxLength: 20
+        logo_url:
+          oneOf:
+          - type: string
+            format: uri
+            maxLength: 200
+          - type: string
+            maxLength: 0
+        timezone:
+          type: string
+          minLength: 1
+          maxLength: 50
+        currency:
+          type: string
+          minLength: 1
+          maxLength: 3
+        is_active:
+          type: boolean
+        services:
+          type: array
+          items:
+            $ref: '#/components/schemas/StarterServiceRequest'
+          writeOnly: true
+        owner_attends:
+          type: boolean
+          writeOnly: true
+          default: false
+          description: 'The owner attends clients too: they become the first professional.'
+      required:
+      - name
     NullEnum:
       enum:
       - null
@@ -2332,6 +2394,43 @@ components:
       - full_name
       - id
       - services
+    PublicBusiness:
+      type: object
+      description: |-
+        The business on its public booking page: what a client needs, nothing internal (no
+        sequential id that tells how many businesses exist, no dates).
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        slug:
+          type: string
+          maxLength: 50
+          pattern: ^[-a-zA-Z0-9_]+$
+        description:
+          type: string
+        address:
+          type: string
+          maxLength: 255
+        phone:
+          type: string
+          maxLength: 20
+        logo_url:
+          oneOf:
+          - type: string
+            format: uri
+            maxLength: 200
+          - type: string
+            maxLength: 0
+        timezone:
+          type: string
+          maxLength: 50
+        currency:
+          type: string
+          maxLength: 3
+      required:
+      - name
+      - slug
     PublicProfessional:
       type: object
       description: 'What clients see on the booking page: never the team''s email
@@ -2624,6 +2723,27 @@ components:
       required:
       - email
       - message
+    StarterServiceRequest:
+      type: object
+      description: 'A service chosen in the guided setup: only what the owner sees
+        there.'
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        duration_minutes:
+          type: integer
+          maximum: 1440
+          minimum: 5
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+      required:
+      - duration_minutes
+      - name
+      - price
     StatusEnum:
       enum:
       - pending

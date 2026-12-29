@@ -7,10 +7,10 @@
 import type {
   AddProfessionalRequest,
   Business,
-  BusinessRequest,
   Invitation,
   InvitationRequest,
   Message,
+  NewBusinessRequest,
   PatchedBusinessRequest,
   PatchedProfessionalRequest,
   PatchedServiceRequest,
@@ -27,12 +27,12 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
   export const businessesCreate = (
-    businessRequest: BusinessRequest,
+    newBusinessRequest: NewBusinessRequest,
  options?: SecondParameter<typeof http<Business>>,) => {
       return http<Business>(
       {url: `/businesses/`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
-      data: businessRequest
+      data: newBusinessRequest
     },
       options);
     }

@@ -4,7 +4,7 @@
  * Agenda SaaS API
  * OpenAPI spec version: beta
  */
-import type { Business } from './business';
+import type { PublicBusiness } from './publicBusiness';
 import type { PublicProfessional } from './publicProfessional';
 import type { Service } from './service';
 
@@ -12,7 +12,7 @@ import type { Service } from './service';
  * The public booking page: the team by name only, never their email or phone (rule 7).
  */
 export interface BookingPage {
-  business: Business;
+  business: PublicBusiness;
   services: Service[];
   professionals: PublicProfessional[];
 }

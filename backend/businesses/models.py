@@ -49,7 +49,11 @@ class Service(models.Model):
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(duration_minutes__gte=5), name='service_lasts_at_least_5_minutes'
-            )
+            ),
+            # Also from the admin, which doesn't go through the API's check
+            models.CheckConstraint(
+                condition=models.Q(price__gte=0), name='service_price_not_negative'
+            ),
         ]
 
     def __str__(self):

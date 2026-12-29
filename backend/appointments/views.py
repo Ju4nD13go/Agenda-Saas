@@ -7,18 +7,25 @@ from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
-from rest_framework.decorators import api_view, permission_classes, throttle_classes
+from rest_framework.decorators import (
+    api_view,
+    parser_classes,
+    permission_classes,
+    throttle_classes,
+)
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
 from businesses.models import Business, Professional, Service
 from core.openapi import MessageSerializer
+from core.parsers import JSONParser
 from core.tenancy import agenda_of, business_view, professionals_of
 from core.throttles import PerIPThrottle
 from notifications.tasks import send_booking_confirmation
 
 from .models import Appointment, Schedule
 from .serializers import (
+    DAY_TAKEN,
     AppointmentChangeSerializer,
     AppointmentSerializer,
     BookingPageSerializer,
@@ -92,7 +99,17 @@ def read_booking(request, business, serializer_class):
 
 @extend_schema(methods=['GET'], responses=ScheduleSerializer(many=True))
 @extend_schema(methods=['POST'], request=ScheduleSerializer, responses={201: ScheduleSerializer})
-@api_view(['GET', 'POST'])
+@extend_schema(
+    methods=['PUT'],
+    request=ScheduleSerializer(many=True),
+    responses=ScheduleSerializer(many=True),
+    description='Replaces the whole week: the days left out are closed.',
+    # The one-day PUT (schedules/{id}/) already has the default name
+    operation_id='appointments_professionals_schedules_week_update',
+)
+@api_view(['GET', 'POST', 'PUT'])
+# JSON only: an empty form would read as an empty week and close every day by mistake
+@parser_classes([JSONParser])
 @permission_classes([IsAuthenticated])
 @business_view(staff_can=('GET',))
 def schedules(request, professional_id):
@@ -107,11 +124,49 @@ def schedules(request, professional_id):
         return Response(serializer.data)
 
     elif request.method == 'POST':
-        serializer = ScheduleSerializer(data=request.data)
-        if serializer.is_valid():
-            serializer.save(professional=professional)
-            return Response(serializer.data, status=status.HTTP_201_CREATED)
+        serializer = ScheduleSerializer(data=request.data, context={'professional': professional})
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        if not save_one_day(serializer, professional=professional):
+            return Response({'day_of_week': [DAY_TAKEN]}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+    elif request.method == 'PUT':
+        return replace_week(professional, request.data)
+
+
+ONE_ROW_PER_DAY = 'Cada día puede aparecer una sola vez.'
+
+
+def save_one_day(serializer, **extra):
+    """False if another request took that day a moment ago (the database keeps one row per
+    day): the same answer as the check before saving, instead of a 500."""
+    try:
+        with transaction.atomic():
+            serializer.save(**extra)
+    except IntegrityError:
+        return False
+    return True
+
+
+def replace_week(professional, data):
+    """The whole week at once, so saving it twice (a phone that lost the answer) never
+    duplicates a day: what is sent is exactly the week."""
+    serializer = ScheduleSerializer(data=data, many=True, max_length=7)
+    if not serializer.is_valid():
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    days = [day['day_of_week'] for day in serializer.validated_data]
+    if len(days) != len(set(days)):
+        return Response({'error': ONE_ROW_PER_DAY}, status=status.HTTP_400_BAD_REQUEST)
+    with transaction.atomic():
+        # Two saves at the same time wait for each other instead of clashing on a day
+        # no_key: it still waits for a booking being made (book() takes the same lock), but
+        # doesn't stop rows that only point to the professional, like a time block
+        Professional.objects.select_for_update(no_key=True).get(pk=professional.pk)
+        professional.schedules.all().delete()
+        serializer.save(professional=professional)
+    week = professional.schedules.order_by('day_of_week')
+    return Response(ScheduleSerializer(week, many=True).data)
 
 
 @extend_schema(
@@ -129,11 +184,14 @@ def schedule_detail(request, professional_id, pk):
         return Response({'error': 'No encontrado'}, status=status.HTTP_404_NOT_FOUND)
 
     if request.method == 'PUT':
-        serializer = ScheduleSerializer(schedule, data=request.data, partial=True)
-        if serializer.is_valid():
-            serializer.save()
-            return Response(serializer.data)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        serializer = ScheduleSerializer(
+            schedule, data=request.data, partial=True, context={'professional': professional}
+        )
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        if not save_one_day(serializer):
+            return Response({'day_of_week': [DAY_TAKEN]}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(serializer.data)
 
     elif request.method == 'DELETE':
         schedule.delete()
